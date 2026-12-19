@@ -1,0 +1,56 @@
+{
+  "alarm": null,
+  "time": 799.1874875538051,
+  "removed": 64385.68744307442,
+  "deviation": [
+    -7.152557373046875e-07,
+    0.0,
+    0.0
+  ],
+  "profile": {
+    "deep": 0,
+    "high": 0,
+    "limits": {
+      "left_mm": 0.05000000074505806,
+      "over_mm": 0.019999999552965164,
+      "rough_stock_mm": 0.15000000596046448
+    },
+    "points": 1126400,
+    "rms": 1.8737203611965075e-07,
+    "within": 1126400
+  },
+  "support": {
+    "bodies": 1,
+    "bonded": false,
+    "fasteners": 2,
+    "fixture": "对夹与平行垫铁",
+    "jaw_contacts": 2,
+    "jaws": 2,
+    "largest_loose": 0.0,
+    "loose": 0,
+    "seated_mm2": 1547.625,
+    "unsupported": 0
+  },
+  "over_at": [
+    -57.5625,
+    -40.4375
+  ],
+  "left_at": null,
+  "pitch_mm": 0.125,
+  "segments": 41134,
+  "simulated_seconds": 799.1874875538051,
+  "negative_control": {
+    "tool": "T4",
+    "diameter_mm": 2.5,
+    "high": 12908,
+    "deviation": [
+      -7.152557373046875e-07,
+      1.7999992370605469,
+      363.03734612464905
+    ],
+    "example": [
+      -57.5625,
+      -40.4375
+    ]
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "manifold",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 76.0
+    },
+    "stock_d1": {
+      "source": "assumption",
+      "value": 48.0
+    },
+    "stock_d2": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "link_d0": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "port0_d0": {
+      "source": "assumption",
+      "value": 9.0
+    },
+    "port0_diameter": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "land0_d0": {
+      "source": "assumption",
+      "value": 4.0
+    },
+    "land0_diameter": {
+      "source": "assumption",
+      "value": 22.0
+    },
+    "port1_d0": {
+      "source": "assumption",
+      "value": 9.0
+    },
+    "port1_diameter": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "land1_d0": {
+      "source": "assumption",
+      "value": 4.0
+    },
+    "land1_diameter": {
+      "source": "assumption",
+      "value": 22.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "box_solid",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0",
+        "stock_d1",
+        "stock_d2"
+      ]
+    },
+    {
+      "id": "link",
+      "op": "extrude_profile",
+      "failure_policy": "hard_fail",
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          34,
+          0
+        ],
+        [
+          34,
+          6
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "size": [
+        "link_d0"
+      ],
+      "origin": [
+        21,
+        21,
+        14
+      ]
+    },
+    {
+      "id": "cut_link",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "link"
+      ]
+    },
+    {
+      "id": "port0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "port0_d0"
+      ],
+      "diameter": "port0_diameter",
+      "origin": [
+        21.0,
+        24.0,
+        10
+      ]
+    },
+    {
+      "id": "cut_port0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_link",
+        "port0"
+      ]
+    },
+    {
+      "id": "land0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "land0_d0"
+      ],
+      "diameter": "land0_diameter",
+      "origin": [
+        21.0,
+        24.0,
+        15
+      ]
+    },
+    {
+      "id": "cut_land0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_port0",
+        "land0"
+      ]
+    },
+    {
+      "id": "port1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "port1_d0"
+      ],
+      "diameter": "port1_diameter",
+      "origin": [
+        55.0,
+        24.0,
+        10
+      ]
+    },
+    {
+      "id": "cut_port1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_land0",
+        "port1"
+      ]
+    },
+    {
+      "id": "land1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "land1_d0"
+      ],
+      "diameter": "land1_diameter",
+      "origin": [
+        55.0,
+        24.0,
+        15
+      ]
+    },
+    {
+      "id": "cut_land1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_port1",
+        "land1"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.12 · 摇臂边缘重建对照</title>
+<style>
+:root{color-scheme:dark;--ink:#edf2f6;--muted:#a6b3c0;--line:#2b3741;--green:#5de2ba;--old:#ffb785;--panel:#11181f}
+*{box-sizing:border-box}
+body{background:#0b1015;color:var(--ink);font:15px/1.7 "Microsoft YaHei UI",system-ui,sans-serif;margin:0}
+main{width:min(1232px,94%);margin:auto;padding:24px 0 60px}
+header,.row,nav,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.row,header{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+.logo{letter-spacing:.17em;font:700 19px ui-monospace,Consolas,monospace}
+.logo b{color:var(--green);font-weight:500}
+small,.notes,.caption{color:var(--muted);font-size:13px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3vw,38px);line-height:1.35;font-weight:620;margin:24px 0 6px}
+h2{font-size:21px;font-weight:600;margin:32px 0 10px}
+h2 i{font:15px Consolas,monospace;color:var(--green);padding-right:12px}
+nav{margin:18px 0 10px;gap:5px}
+button{font:inherit;font-size:14px;background:var(--panel);color:var(--muted);padding:7px 14px;cursor:pointer;border:1px solid var(--line);border-radius:5px}
+button:hover{color:white;border-color:#7c8c9a}
+button[aria-pressed=true]{color:var(--green);background:#11302c;border-color:#276956}
+#stage{border:1px solid var(--line);position:relative;aspect-ratio:2.22;overflow:hidden;isolation:isolate;background:#0d1216;border-radius:9px;--split:50%;--zoom:1;--anchor:50% 65%}
+#stage img,#left{position:absolute;inset:0;height:100%;width:100%}
+#stage img{object-fit:cover;object-position:50% 72%;transform:scale(var(--zoom));transform-origin:var(--anchor);user-select:none}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#stage input{position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:ew-resize;opacity:0;touch-action:pan-y}
+#stage:focus-within{outline:2px solid var(--green)}
+.divider{background:#eaf5f6;position:absolute;top:0;height:100%;width:1px;left:var(--split);box-shadow:0 0 4px #142229}
+.divider:after{content:'↔';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#efffff;color:#0b1b28;line-height:32px;width:32px;text-align:center;border-radius:50%;font-size:20px;box-shadow:0 3px 15px #10171a80}
+.flag{position:absolute;top:12px;background:#0e141beb;font:600 13px/1.6 ui-monospace,Consolas,monospace;border-radius:4px;padding:4px 10px}
+#old{left:12px;color:var(--old)}#new{right:12px;color:var(--green)}
+.controls{gap:5px;margin-top:10px}.controls button{padding:4px 12px}
+#caption{margin:10px 0 0}.wrap{overflow:auto;border-radius:7px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--panel);white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:12px 18px;text-align:right;line-height:1.45}
+th{font-weight:400;color:var(--muted);font-size:13px}
+td{border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+td.numeric{font:16px Consolas,monospace}
+.improved{color:var(--green)}.old{color:var(--old)}.notes{margin:11px 0}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:7px;margin:14px 0}
+.cases button{padding:0 0 7px;overflow:hidden;min-width:0;font-size:13px}
+.cases img{display:block;width:100%;aspect-ratio:1.43;object-fit:cover;margin-bottom:6px}
+#check{background:var(--panel);padding:14px 16px;border:1px solid var(--line);border-radius:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);padding:20px 0;font-size:13px;color:var(--muted);margin-top:30px}
+@media(max-width:720px){main{width:95%}#stage{aspect-ratio:1.55}td,th{padding:10px}button{padding:6px 10px}.cases{grid-template-columns:repeat(2,1fr)}#stage img{object-fit:contain}.flag{font-size:11px}h2{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo">AXIS <b>/ 5.12</b></div><small>五轴铣削仿真　·　轮廓重建复核</small></header>
+<h1>三支点摇臂的侧壁与孔边</h1>
+<p class="caption">相同刀路、相同时刻、相同镜头。拖动分隔线查看旧版和新版的原生渲染画面。</p>
+<nav id="views" aria-label="工件视角"></nav>
+<div id="stage">
+<img id="after" alt="5.12 按刀具接触点重建轮廓的画面">
+<div id="left"><img id="before" alt="5.11 原显示画面"></div>
+<span class="flag" id="old">5.11　原显示</span><span class="flag" id="new">5.12　轮廓重建</span>
+<div class="divider"></div>
+<input type="range" min="0" max="100" value="50" aria-label="左侧旧版画面所占比例">
+</div>
+<div class="row">
+<div id="caption" class="caption"></div>
+<div class="controls"><button data-pos="100">仅旧版</button><button data-pos="50">并排对照</button><button data-pos="0">仅新版</button></div>
+</div>
+<h2><i>01</i>同一时刻的截面起伏</h2>
+<p class="notes">第 63,311 行　·　仿真时间 402 分 03.49 秒　·　材料网格间距 0.25 mm。以下数值均从两份 STL 切片计算。</p>
+<div class="wrap"><table><thead><tr><th>测量位置</th><th>截面 Z / mm</th><th>原始网格 / mm</th><th>重建轮廓 / mm</th><th>起伏减少</th></tr></thead><tbody id="values"></tbody></table></div>
+<p class="notes" id="explain"></p>
+<p class="notes">起伏取法向或径向偏差的最大值减最小值。直线段取大凸台中心右侧 29 至 91 mm。这个指标描述模型轮廓的平顺度，不能当作尺寸公差、表面粗糙度或机床精度。</p>
+<h2><i>02</i>七件重放核对</h2>
+<p class="caption">选择工件可查看去料与原始 STL 的核对记录。五个补切工程及冷板、黄铜玫瑰原程序均沿用 5.11 版。</p>
+<div class="cases" id="cases"></div><div id="check" aria-live="polite"></div>
+<p class="notes">七件的支撑状态、全深度体积对比和原始 STL 与旧版一致，未触发仿真报警。既有余量和缺料超差仍需复核，这次回归不改变合格结论。</p>
+<h2><i>03</i>连续播放与跳转</h2>
+<div class="wrap"><table><thead><tr><th>切削片段</th><th>本段去料 / mm³</th><th>跳转用时 / s</th><th>单帧中位 / ms</th><th>单帧 P95 / ms</th></tr></thead><tbody id="speed"></tbody></table></div>
+<p class="notes">本机 Windows x64 发布版，2752 × 1174。每段先跳到目标时刻，再连续采集 65 帧，每帧推进 0.04 秒并略微旋转视角。计时包含原生去料、绘制和像素回读，未包含 Flutter 合成显示。跳转时间受已有缓存和刀路长度影响。</p>
+<footer>在软件中关闭「机床」并拖到加工末尾，切换「原始网格」即可对照。重建轮廓 STL 保留采样高度，显示时另对连续斜面估算交界高度。三维验收、测量和碰撞仍使用原始材料网格。</footer>
+</main>
+<script id="data" type="application/json">__AXIS_DATA__</script>
+<script>
+const $=id=>document.getElementById(id)
+const {metrics,cases,names,performance:timings,images}=JSON.parse($('data').textContent)
+const views=[
+  ['长侧壁','front',1,'50% 50%','终态　·　检查长侧壁上的竖向反光条纹。'],
+  ['整体轮廓','end',1,'50% 50%','终态　·　检查孔口、内腔与外圆的交界。'],
+  ['大凸台','boss',2.6,'18% 56%','终态局部　·　观察大凸台的侧壁和轴孔。'],
+  ['小凸台','boss',2.8,'87% 77%','终态局部　·　观察台肩和倒角。根部仍有局部细纹。'],
+  ['加工中途','live',1,'50% 50%','402 分 03.49 秒　·　第 63,311 行。']
+]
+const slider=document.querySelector('#stage input')
+function show(p) {
+  slider.value=p
+  $('stage').style.setProperty('--split',p+'%')
+  $('old').hidden=+p<15
+  $('new').hidden=+p>85
+}
+slider.oninput=()=>show(slider.value)
+document.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>show(b.dataset.pos))
+function select(parent,btn) {
+  for(const b of parent.children) b.setAttribute('aria-pressed',String(btn===b))
+}
+for(const [name,file,zoom,anchor,note] of views) {
+  const b=document.createElement('button')
+  b.textContent=name
+  $('views').append(b)
+  b.onclick=()=>{
+    select($('views'),b)
+    $('before').src=images['old-'+file]
+    $('after').src=images[file]
+    $('stage').style.setProperty('--zoom',zoom)
+    $('stage').style.setProperty('--anchor',anchor)
+    $('caption').textContent=note
+  }
+}
+$('views').firstElementChild.click()
+function row(parent,a,colors=[]) {
+  const tr=document.createElement('tr')
+  a.forEach((v,i)=>{
+    const td=document.createElement('td')
+    td.className=(i?'numeric ':'')+(colors[i]||'')
+    td.textContent=v
+    tr.append(td)
+  })
+  $(parent).append(tr)
+}
+;['长侧壁','大凸台外圆 Ø44','大轴孔 Ø28'].forEach((name,i)=>{
+  const a=metrics.raw.sections[i].pv,b=metrics.surface.sections[i].pv
+  row('values',[name,i?'−4.132':'−18.143',a.toFixed(5),b.toFixed(5),((1-b/a)*100).toFixed(1)+'%'],['','','old','improved','improved'])
+})
+const v=Math.abs(1-metrics.surface.volume/metrics.raw.volume)*100
+$('explain').textContent='两份 STL 的体积相差 '+v.toFixed(3)+'%。加工终态三个凸台的外圆起伏依次为 '+metrics.end.map(n=>n.toFixed(4)).join('、')+' mm。左侧毛坯切点附近仍有一小段未铣平面，局部轮廓与设计相差约 '+metrics.blank_tangent.toFixed(3)+' mm。'
+for(const [k,c] of Object.entries(cases)) {
+  const b=document.createElement('button'),img=document.createElement('img')
+  img.src=images['case-'+k]
+  img.alt=''
+  b.append(img,names[k])
+  $('cases').append(b)
+  b.onclick=()=>{
+    select($('cases'),b)
+    $('check').replaceChildren()
+    const label=document.createElement('div'),sha=document.createElement('small')
+    label.textContent=names[k]+'　·　'+c.segments.toLocaleString('zh-CN')+' 段　·　已去料 '+c.removed.toFixed(2)+' mm³　·　剩余余量 '+c.remaining.toFixed(2)+' mm³　·　'+c.support.fixture
+    sha.textContent='原始 STL 的 SHA-256 与 5.11 一致　'+c.raw
+    $('check').append(label,sha)
+  }
+}
+$('cases').firstElementChild.click()
+timings.forEach((t,i)=>row('speed',[['摇臂前段','摇臂补切','叶轮精修'][i],t.cut_mm3.toFixed(5),(t.seek_ms/1000).toFixed(3),t.median_ms.toFixed(2),t.p95_ms.toFixed(2)]))
+</script>
+</body></html>

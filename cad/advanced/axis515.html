@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.15　十件试切记录</title>
+<style>
+:root{color-scheme:dark;--bg:#0e141a;--panel:#151e27;--line:#2a3946;--muted:#a0b0c0;--ink:#f0f5fa;--mint:#69e3c1;--warn:#ffb45c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}main,header{width:min(1330px,95vw);margin:auto}header,.bar,.bar>div,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:66px;border-bottom:1px solid var(--line);letter-spacing:1px;color:var(--muted)}strong{color:var(--mint);letter-spacing:4px;font-size:22px}h1,h2,p,figure{margin:0}h1{font-size:clamp(20px,3vw,30px);letter-spacing:2px}h2{font-size:17px;letter-spacing:1px}small,.caption,p,footer,th{color:var(--muted)}p,.caption,footer{font-size:13px}small{font-size:12px}.intro{padding:23px 0 18px;flex-wrap:wrap}.badge{padding:4px 12px;border:1px solid currentColor;border-radius:4px;font-weight:600;font-size:13px;white-space:nowrap}.ok{color:var(--mint)}.review{color:var(--warn)}button{background:#1c2a37;border:1px solid var(--line);color:inherit;border-radius:5px;font:inherit;cursor:pointer;padding:5px 13px}button:hover,button:focus-visible{color:var(--mint);border-color:var(--mint)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}.sheet{display:grid;grid-template-columns:47% 53%}figure{position:relative;align-self:stretch;background:#111923;display:flex;align-items:center;justify-content:center;min-height:280px}img{display:block;width:100%;object-fit:contain}.stamp{position:absolute;top:12px;left:12px;background:#09111bd9;color:#e0eaf4;border-radius:4px;padding:4px 10px;font-size:12px;letter-spacing:1.1px}.view{padding:19px 22px 14px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 15px}.kpis b{display:block;font-size:clamp(18px,2vw,25px);font-weight:600}.kpis>div{border-left:2px solid #485a69;padding-left:11px}.kpis>div:nth-child(2){border-color:var(--mint)}.spec{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.spec>div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}.spec span{color:var(--muted)}.spec b{font-weight:500;text-align:right}.notice{margin-top:13px;color:#cedce6;font-size:13px}.scroll{overflow:auto}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font:13px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}th,td{padding:10px 13px;border-bottom:1px solid var(--line)}th{font-weight:500;background:#101922}td:first-child,th:first-child{text-align:left}td button{border:0;background:none;padding:0;font-size:14px}#rows tr{cursor:pointer}#rows tr:hover{background:#1e2c39}#rows tr.selected{background:#1a383b;box-shadow:inset 3px 0 var(--mint)}.sub{padding:14px 18px;flex-wrap:wrap}.foot{padding:12px 18px;line-height:1.9}.gap{margin-top:17px}footer{padding:18px 0 40px;overflow-wrap:anywhere}summary{cursor:pointer;color:var(--mint);padding:11px 18px}code{color:#adbfce;word-break:break-all}nav{gap:6px}.mono{font-family:Consolas,monospace}.fine{font-size:12px;color:var(--muted)}.loc{max-height:255px}.loc th{position:sticky;top:0}
+@media(max-width:1000px){.sheet{grid-template-columns:1fr}figure{min-height:0}img{max-height:360px}.view{padding:15px}.spec{gap:0 17px}}@media(max-width:620px){.spec{grid-template-columns:1fr}.view>.bar{flex-wrap:wrap}.intro{gap:9px}.kpis{gap:4px}.kpis>div{padding-left:6px}.kpis b{font-size:16px}header span{font-size:11px}.bar>div{gap:7px}th,td{padding:9px}header strong{font-size:17px}main,header{width:96vw}}
+</style>
+<header><div><strong>AXIS</strong>　5.15.0</div><span>五轴铣削　/　离线仿真记录</span></header>
+<main>
+<div class="bar intro"><section><h1>十件试切与几何验收</h1><p id="totals"></p></section><div><span id="pass" class="badge ok"></span><span id="remaining" class="badge review"></span></div></div>
+<article class="sheet panel" id="part">
+<figure><img id="photo" alt=""><div class="stamp" id="stamp"></div><button id="compare" type="button" hidden style="position:absolute;bottom:12px;right:12px;background:#09111be8;color:#dcf5ef;border-color:#39776a;font-size:13px">查看上一版</button></figure>
+<div class="view">
+<div class="bar"><div><h2 id="name" aria-live="polite"></h2><span class="badge" id="status"></span></div><nav><button id="prev" aria-label="上一件">←</button><button id="next" aria-label="下一件">→</button></nav></div>
+<div class="kpis" id="numbers"></div>
+<div id="dims" class="spec"></div>
+<div class="notice" id="desc"></div>
+</div></article>
+<section id="extra" class="panel gap"></section>
+<section class="panel gap">
+<div class="bar sub"><h2>逐件对照</h2><span class="caption">选中任意一行查看终态　·　方向列及测点按「余量超差 / 缺料超差」计数</span></div>
+<div class="scroll"><table>
+<thead><tr><th>工程</th><th>对照 mm³</th><th>本次 mm³</th><th>加密 mm³</th><th>Z 列</th><th>X 列</th><th>Y 列</th><th>局部 Z 列</th><th>STEP 点</th><th>未解析点</th><th>综合抽检</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="foot"><p>原库七件沿用 5.14 的毛坯、目标和基准间距。末三件用单面 Ø6 mm 平刀、2 mm 层深及 0.25 mm 网格作对照，本次同时调整了工序及网格，不能将差值全部归因于刀路。</p>
+<p>余料体积包含公差内的材料。Z、X、Y 按各自方向比较全深度材料区间，切线附近会放大法向偏差。列数取决于网格与方向，不能相加当作缺陷数。局部重放只覆盖选中的区域。</p></div>
+</section>
+<footer>读数采用毫米制，余量上限 +0.05 mm，缺料下限 −0.02 mm。STEP 取样来自独立的 CAD 曲面参数，网格法向取样来自三角面。未解析的点单列。抽样通过不能保证全部表面达标。夹持只核对几何接触和连通性，负载、静挠度为模型估算。记录仅供仿真复核，不能用于实机放行。<br><span id="sha" class="mono"></span></footer>
+</main>
+<script>
+const record=__DATA__
+const el=id=>document.getElementById(id), data=record.cases
+const fmt=(v,n=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n})
+const num=v=>fmt(v,0), vol=v=>v>0&&v<.005?'＜0.005':fmt(v)
+const pair=v=>'<td class="'+(v[0]||v[1]?'review':'')+'">'+num(v[0])+' / '+num(v[1])+'</td>'
+const kpi=(text,val)=>'<div><small>'+text+'</small><b>'+val+'</b></div>'
+const dim=(text,val,warn=false)=>'<div><span>'+text+'</span><b class="'+(warn?'review':'')+'">'+val+'</b></div>'
+const coords=p=>p.map(v=>fmt(v,4)).join('　')
+const verdict=q=>q.ok?'达标':'待复核'
+const note={
+rocker:'背面增加轮廓和三处孔口倒角，T4 追加 R19 长臂外壁精修。法向抽检通过，三个坐标方向仍有余量超差列。',
+gear:'检查齿形、键槽和两侧薄腹板。展开 STEP 异常点查看面号和位置。',
+yoke:'多方向补切后仍有较深余料。优先核查双耳之间及横向轴孔的可达范围。',
+barrel:'复核闭槽转折和端面。未能解析的测点保留为待复核。',
+impeller:'已纳入连续变角加工。受程序容量限制，本次采用三组补切。优先检查流道及叶根。',
+rose:'整块黄铜一体加工。Z 向与法向抽样通过，横向出现余量与缺料警告，需复核花瓣切线区。',
+plate:'从带圆角的预制毛坯开始，校核流道、密封槽和孔系。',
+step:'从 STEP 实体生成双面刀路，翻面前后核对材料体积和接触。',
+seat:'从 STEP 实体识别多级沉孔，按三个截面分别抽检每个完整直孔段。',
+saddle:'采用连续变角球刀。圆弧法向抽检通过，横向仍有余量超差列。'
+}
+
+const sum=f=>data.reduce((n,v)=>n+f(v),0)
+el('totals').textContent=num(sum(q=>q.segments))+' 个运动段　·　'+num(sum(q=>q.step.measured))+' / '+num(sum(q=>q.step.points))+' 个 STEP 测点已解析'
+el('pass').textContent='综合抽检达标　'+record.passed+' / '+data.length
+el('remaining').textContent='待复核　'+(data.length-record.passed)
+el('sha').textContent='SHA-256　cnc_engine.dll　'+record.engine
+let current=0
+const rows=data.map((q,i)=>{
+  const tr=document.createElement('tr')
+  tr.innerHTML='<td><button>'+String(i+1).padStart(2,'0')+'　'+q.title+'</button></td><td>'+vol(q.before)+'</td><td>'+vol(q.after)+'</td><td>'+vol(q.fine)+'</td>'
+    +pair(q.z)+pair(q.x)+pair(q.y)+pair([q.adaptive.high,q.adaptive.deep])+pair([q.step.high,q.step.deep])
+    +'<td class="'+(q.step.unresolved?'review':'')+'">'+q.step.unresolved+'</td><td class="'+(q.ok?'ok':'review')+'">'+verdict(q)+'</td>'
+  tr.onclick=()=>{show(i);el('part').scrollIntoView({block:'start'})}
+  el('rows').append(tr)
+  return tr
+})
+function show(i){
+  current=(i+data.length)%data.length
+  const q=data[current],a=q.adaptive,s=q.step,n=q.normal,t=q.transfer
+  rows.forEach((tr,k)=>{tr.className=k===current?'selected':'';tr.querySelector('button').setAttribute('aria-pressed',k===current?'true':'false')})
+  el('stamp').textContent=String(current+1).padStart(2,'0')+' / 10　·　去料终态'
+  el('photo').src=q.img
+  el('photo').alt=q.title+'仿真去料终态'
+  const control=el('compare')
+  control.hidden=!q.priorImg
+  let earlier=false
+  function drawComparison(){
+    const version=earlier?'5.15.0':record.version
+    control.textContent=earlier?'返回本版 5.16.0':'同视角对照 5.15.0'
+    el('stamp').textContent=version+'　·　去料终态'
+    el('photo').src=earlier?q.priorImg:q.img
+    el('photo').alt=q.title+' '+version+' 仿真去料终态'
+  }
+  control.onclick=()=>{if(q.priorImg){earlier=!earlier;drawComparison()}}
+  if(q.priorImg)drawComparison()
+  el('status').className='badge '+(q.ok?'ok':'review')
+  el('status').textContent=verdict(q)
+  el('name').textContent=q.title
+  el('numbers').innerHTML=kpi('对照余料 mm³',vol(q.before))+kpi('本次余料 mm³',vol(q.after))+kpi('全局加密 mm³',vol(q.fine))
+  el('dims').innerHTML=
+    dim('运动段',num(q.segments))+dim('刀库 / 换刀',q.tools+' 把 / '+q.changes+' 次')+
+    dim('已去除',num(q.removed)+' mm³')+dim('程序时长',fmt(q.time/60,1)+' 分钟')+
+    dim('网格法向超差',num(n.high+n.deep)+' / '+num(n.measured),n.high+n.deep)+
+    dim('网格未解析',n.unresolved+' 点',n.unresolved)+
+    dim('STEP 超差',num(s.high+s.deep)+' / '+num(s.measured),s.high+s.deep)+
+    dim('STEP 未解析',s.unresolved+' 点',s.unresolved)+
+    dim('局部覆盖',fmt(a.area_pct,1)+'%')+dim('局部重放',num(a.rays)+' 列')+
+    dim('拟合直孔段',q.bores+' 段')+dim('终态接触',fmt(q.support.seated_mm2,1)+' mm²')
+  el('desc').textContent=q.info||note[q.key]
+  let notes=''
+  if(q.previous){
+    const p=q.previous
+    const diff=q.changed?'余量减少 '+fmt(100*(q.before-q.after)/q.before,1)+'%':'相同刀路复算'
+    const seconds=(q.time-p.time)/60
+    notes+='<div class="bar sub"><h2>对照 5.15.0</h2><span class="caption">'+diff+'</span></div><div class="spec foot">'+
+      dim('基础余量 mm³',vol(q.before)+' → '+vol(q.after))+
+      dim('加密余量 mm³',vol(p.fine)+' → '+vol(q.fine))+
+      dim('STEP 超差点',(p.high+p.deep)+' → '+(s.high+s.deep),s.high+s.deep)+
+      dim('STEP 未解析点',p.unresolved+' → '+s.unresolved,s.unresolved)+
+      dim('STEP 最大余量 mm',fmt(p.left,5)+' → '+fmt(s.max_left,5))+
+      dim('程序时间变化',(seconds>0?'+':'')+fmt(seconds,1)+' 分钟')+'</div>'
+    if(q.flex_um>q.limit_um)
+      notes+='<p class="foot review">T'+q.flex_tool+' · 第 '+num(q.flex_line)+' 行的静挠度估值 '+fmt(q.flex_um,1)+' μm 超过余量限值 '+fmt(q.limit_um,1)+' μm。请复核刀具伸出、刚度与进给。估值未计入几何结果。</p>'
+  }
+  if(q.slot){
+    const w=q.slot
+    notes+='<details open><summary>键槽内角与翻面交接　·　T'+w.tool+'　Ø'+fmt(w.diameter,2)+' mm</summary>'+
+      '<div class="scroll"><table><thead><tr><th>STEP 面号</th><th>距角点 mm</th><th>刀具圆弧预测 mm</th><th>仿真余量 mm</th><th>翻面交接区余量 mm</th><th>该点刀径上界 mm</th></tr></thead><tbody>'+
+      w.probes.map(p=>'<tr><td>'+p.face+'</td><td>'+fmt(p.offset,5)+'</td><td>'+fmt(p.predicted,5)+'</td><td class="review">'+fmt(p.actual,5)+'</td><td>'+fmt(p.low,5)+' 至 '+fmt(p.high,5)+'</td><td>'+fmt(p.diameter_bound,4)+'</td></tr>').join('')+
+      '</tbody></table></div><p class="foot">沿每条超差母线，在翻面交接高度上下 1 mm 范围再测 11 点。按照当前侧向留量 '+fmt(w.clearance,3)+' mm 和直刀半径，圆弧预测与交接区仿真值最大差 '+fmt(w.max_error,7)+' mm。刀径上界只对对应测点和垂直进刀成立，未验证小刀具的伸出、刚度、夹持和整面可达性。</p></details>'
+  }
+  if(q.shoulder){
+    const p=q.shoulder
+    notes+='<div class="foot"><b class="ok">摇臂局部复测</b>　'+num(p.samples)+' 点　·　超差 '+(p.left+p.deep)+' 点　·　法向偏差 '+fmt(p.low,5)+' 至 +'+fmt(p.high,5)+' mm<p>三个凸台的壁面下段、根部斜面、平台、上沿和背面孔口倒角。</p></div>'
+  }
+  if(q.outer){
+    const w=q.outer
+    notes+='<div class="foot"><b class="ok">R19 长臂外壁</b>　'+num(w.after.n)+' 点　·　超差 '+w.before.left+' → '+w.after.left+' 点　·　最大余量 '+fmt(w.before.high,5)+' → '+fmt(w.after.high,5)+' mm<p>只改变最后一道 T4 外壁刀路。原异常区另测 '+w.area_after.n+' 点，超差 '+w.area_before.left+' → '+w.area_after.left+' 点。整件网格法向余量超差 '+w.control_normal.high+' → '+w.final_normal.high+' 点。</p></div>'
+  }
+  if(q.patches){
+    const labels={local:'局部 Z',mesh:'网格法向'}
+    const signed=x=>x==null?'—':fmt(x,5)
+    notes+='<details><summary>沿 STEP 法向复测异常区　'+q.patches.length+' 处</summary><div class="scroll"><table><thead><tr><th>原记录</th><th>方向差值 mm</th><th>最近面</th><th>中心法向差 mm</th><th>邻域最小 / 最大 mm</th><th>超差 / 未解析 / 总点数</th></tr></thead><tbody>'+
+      q.patches.map(p=>'<tr><td>'+(labels[p.axis]||p.axis)+(p.kind==='over'?' 缺料':' 余量')+'</td><td>'+fmt(p.original_mm,5)+'</td><td>'+(p.face||'边界')+'</td><td>'+signed(p.center)+'</td><td>'+signed(p.low)+' / '+signed(p.high)+'</td><td class="'+(p.result==='within'?'ok':'review')+'">'+(p.count?p.failed+' / '+p.miss+' / '+p.count:'未定位到单一面')+'</td></tr>').join('')+
+      '</tbody></table></div><p class="foot">从该列最大差异区间的中点或网格法向异常点，找到最近的 STEP 曲面，沿曲面法向重新测量。周围另取约 ±0.3 mm 内的测点。方向差值和法向差值的测量方向不同。未能确定单一曲面的边界保留待查，局部结果不覆盖整件判定。</p></details>'
+  }
+  if(q.step_flags.length){
+    notes+='<details><summary>定位 STEP 超差与未解析点　'+q.step_flags.length+' 个</summary><div class="scroll loc"><table><thead><tr><th>面号</th><th>工件坐标 X / Y / Z　mm</th><th>外法向</th><th>有符号偏差 mm</th></tr></thead><tbody>'+
+    q.step_flags.map(p=>'<tr><td>'+p.face+'</td><td>'+coords(p.xyz)+'</td><td>'+coords(p.normal)+'</td><td class="review">'+(p.mm==null?'未解析':fmt(p.mm,5))+'</td></tr>').join('')+
+    '</tbody></table></div></details>'
+  }
+  if(q.stages.length){
+    notes+='<details><summary>多方向补切记录　'+q.stages.length+' 组</summary><div class="scroll"><table><thead><tr><th>角度 A / C</th><th>行程数</th><th>补切前 mm³</th><th>补切后 mm³</th><th>减少 mm³</th><th>加密后减少 mm³</th><th>增加时间 s</th></tr></thead><tbody>'+
+    q.stages.map(p=>'<tr><td>'+p.a+'° / '+p.c+'°</td><td>'+p.strokes+'</td><td>'+fmt(p.before,4)+'</td><td>'+fmt(p.after,4)+'</td><td>'+fmt(p.gain,4)+'</td><td>'+fmt(p.fine_before-p.fine_after,4)+'</td><td>'+fmt(p.seconds,1)+'</td></tr>').join('')+
+    '</tbody></table></div><p class="foot">按接受顺序列出。常规轮廓和倒角精修的收益不计入各组补切量。</p></details>'
+  }
+  if(q.frames){
+    const f=q.frames
+    notes+='<details><summary>窗口缩放与换刀复测　'+num(f.windows.reduce((n,w)=>n+w.frames,0))+' 帧</summary><div class="scroll"><table><thead><tr><th>视口</th><th>首帧 ms</th><th>中位 ms</th><th>P95 ms</th><th>最高 ms</th><th>去除量 mm³</th></tr></thead><tbody>'+
+      f.windows.map(w=>'<tr><td>'+w.w+' × '+w.h+(w.live?'　实时超采样':'')+'</td><td>'+fmt(w.first_ms)+'</td><td>'+fmt(w.median_ms)+'</td><td>'+fmt(w.p95_ms)+'</td><td>'+fmt(w.maximum_ms)+'</td><td>'+fmt(w.cut_mm3,3)+'</td></tr>').join('')+
+      '</tbody></table></div><p class="foot">每个窗口连续切削 '+f.windows[0].frames+' 帧，首帧单列。第 '+f.m6_line+' 行换刀前后乱序复测 '+f.m6_checks+' 次，静止细化 '+f.still_checks+' 次，刀位、主轴、材料数据一致。耗时为本机原生帧测量，包含渲染和回读，未计 Flutter 合成及显示器刷新。</p></details>'
+  }
+  const extra=dim('Z 基础 / 加密间距',fmt(q.pitch,4)+' / '+fmt(q.fine_step,4)+' mm')+
+    dim('加密余量 / 缺料超差',num(q.fine_counts[0])+' / '+num(q.fine_counts[1])+' 列')+
+    dim('局部步距',a.step.map(v=>fmt(v,5)).join(' × ')+' mm')+dim('已查高风险区域',num(a.hot_checked)+' / '+num(a.hot))+
+    dim('STEP 最大余量 / 缺料',fmt(s.max_left,5)+' / '+fmt(s.max_over,5)+' mm')+dim('直孔最大直径偏差绝对值',q.bores?fmt(q.bore_error,5)+' mm':'无完整孔段')+
+    dim('变角切削 / 两转轴与直线轴联动',num(q.rotary.moving)+' / '+num(q.rotary.simultaneous)+' 段')+
+    dim('翻面前后接触面积',t?fmt(t.before.seated_mm2,1)+' → '+fmt(t.after.seated_mm2,1)+' mm²':'无翻面')+
+    dim('最大主轴负载估算',fmt(q.peak*100,2)+'%')+dim('静挠度估算',fmt(q.flex_um,2)+' μm　L'+q.flex_line)+
+    dim('终态连通体 / 松脱',q.support.bodies+' / '+q.support.loose)+dim('内核验收耗时',fmt(q.engine_ms/1000,2)+' 秒')
+  notes+='<details><summary>网格、刀轴、夹持与负载明细</summary><div class="spec foot">'+extra+'</div><div class="foot">'+
+    (n.left?'<p>最大网格法向余量 '+fmt(n.left.signed_mm,5)+' mm　·　位置 '+coords(n.left.point)+'</p>':'')+
+    (q.left_at?'<p>最大 Z 向余量所在位置　'+coords(q.left_at)+'</p>':'')+
+    q.blocks.map((pt,i)=>pt&&q[i?'y':'x'][1]?'<p>最大 '+(i?'Y':'X')+' 向缺料所在位置　'+coords(pt)+'</p>':'').join('')+
+    '<p>静挠度按均匀圆截面悬臂和 600 GPa 弹性模量估算，未回写工件几何。内核耗时仅代表本次运行。</p><code>NC　'+q.nc+'<br>工程　'+q.project+'<br>STEP　'+s.step+'</code></div></details>'
+  el('extra').innerHTML=notes
+}
+el('prev').onclick=()=>show(current-1)
+el('next').onclick=()=>show(current+1)
+show(Math.max(0,data.findIndex(q=>q.key===location.hash.slice(1))))
+</script>
+</html>

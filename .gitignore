@@ -1,0 +1,34 @@
+# Build & toolchain outputs
+.dart_tool/
+.ruff_cache/
+.flutter-plugins*
+.idea/
+.vscode/
+build/
+native/target/
+windows/flutter/ephemeral/
+macos/Flutter/ephemeral/
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Historical offline verification dumps & preview artifacts
+preview/
+reports/*
+!reports/axis58/
+reports/axis58/*
+!reports/axis58/die/
+reports/axis58/die/*
+!reports/axis58/die/rough.axis
+
+# Large generated example projects (keep wave-die.stl required by Rust tests)
+examples/*
+!examples/wave-die.stl
+
+# Heavy raw CAD source models not required for building or running tests
+cad/**/*.step
+cad/**/*.stp
+cad/**/*.FCStd
+cad/advanced/models/plate/plate-trial.axis

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.13 · 摇臂直边的抗锯齿对照</title>
+<style>
+:root{color-scheme:dark;--text:#e9eef3;--dim:#aab8c5;--stroke:#32404c;--mint:#6ee0be}
+*{box-sizing:border-box}
+body{max-width:1340px;margin:auto;padding:32px 4vw 48px;background:#101419;color:var(--text);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,.tools,nav,h3,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.tools,h3{justify-content:space-between}
+header{color:var(--dim);letter-spacing:1px;border-bottom:1px solid var(--stroke);padding-bottom:15px;font-size:13px}
+strong{font:italic bold 21px/1 Consolas,monospace;letter-spacing:3px;color:#f7f8fa}
+strong::before{content:'△';color:#ff6542;margin-right:9px}
+h1{font-size:clamp(23px,3vw,34px);margin:22px 0 2px}
+h2,summary{font-size:18px;font-weight:600;margin:24px 0 12px}
+p{color:var(--dim);margin:3px 0 18px}
+button{background:#191f26;color:var(--text);border:1px solid var(--stroke);font:inherit;border-radius:5px;padding:5px 13px;cursor:pointer}
+button:hover{border-color:var(--mint)}
+button[aria-pressed=true]{color:#7cf8d0;border-color:#499d84;background:#14352e}
+#comp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:15px 0 10px}
+#comp.wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+article{background:#191f26;border:1px solid var(--stroke);overflow:hidden;border-radius:6px}
+h3{font-size:15px;margin:10px 14px;font-weight:550}
+b{font:600 16px Consolas,monospace;color:var(--mint)}
+canvas{display:block;width:100%;height:auto;background:#101419}
+small{display:block;color:var(--dim);margin:10px 14px;font-size:13px}
+.note{font-size:14px;color:var(--dim);margin:11px 0 0}
+#gain{color:var(--mint);font-weight:500}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{border-bottom:1px solid var(--stroke);padding:8px 12px;text-align:right}
+th{font-size:14px;font-weight:400;color:var(--dim)}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+.wrap{overflow-x:auto;margin:0 0 12px}
+summary{cursor:pointer}
+#cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0}
+#cases button{padding:0 0 9px;overflow:hidden;font-size:13px}
+#cases img{display:block;width:100%;margin-bottom:6px}
+#info{padding:10px 0;overflow-wrap:anywhere}
+code{color:#b8c6d3;font-size:12px}
+@media(max-width:780px){body{padding:16px;font-size:14px}#comp,#comp.wide{grid-template-columns:1fr}button{font-size:13px;padding:5px 9px}h3{margin:8px}small{margin:8px}td,th{padding:6px}}
+</style>
+</head>
+<body>
+<header><strong>AXIS</strong><span>5.13　/　显示质量复核</span></header>
+<main>
+<h1>摇臂直边的抗锯齿对照</h1>
+<p>内置三支点轻量化摇臂　·　工位视角　·　T4 平底立铣刀　·　第 61,672 行　·　391 分 53.01 秒</p>
+<div class="tools">
+<nav id="region" aria-label="查看位置"><button>左侧长直边</button><button>右侧外直边</button><button>完整画面</button></nav>
+<nav id="size" aria-label="视口大小"><button>普通窗口</button><button>超宽屏</button></nav>
+</div>
+<div id="comp"></div>
+<div id="gain" role="status"></div>
+<p class="note" id="caption"></p>
+<h2>直边起伏有多大</h2>
+<div class="wrap"><table><thead><tr><th>视口与采样方式</th><th>左边 / px</th><th>右边 / px</th><th>左边明暗差</th><th>右边明暗差</th></tr></thead><tbody id="edges"></tbody></table></div>
+<p class="note">各列使用相同的程序、刀位和相机。按两侧亮度估算边界，计算边界到拟合直线的垂直距离均方根。数值越小，显示的直边越平顺。明暗差按 0 至 255 的通道值计算，可辅助判断边缘对比度。结果取自引擎画面，未计入桌面合成和显示器缩放。</p>
+<details><summary>播放时的原生单帧耗时</summary>
+<div class="wrap"><table><thead><tr><th>采样方式</th><th>画面尺寸</th><th>起点 / 秒</th><th>中位数 / ms</th><th>P95 / ms</th><th>去料 / mm³</th></tr></thead><tbody id="speed"></tbody></table></div>
+<p class="note">在摇臂补切工程的两个切削片段中，每段连续转动视角并记录 65 帧，仿真步长 0.04 秒。耗时涵盖去料、渲染与回读，排除首次定位和 Flutter 合成。各模式逐帧去料量一致。</p>
+</details>
+<h2>七件回放与几何核对</h2>
+<p class="note">下方采用五个补切工程以及内置冷板和玫瑰。与 5.12 相比，七件的数控程序、去料量、支撑和三维验收结果都一致，原始网格 STL 的 SHA-256 全部相同。点击零件可查导出记录。</p>
+<nav id="cases" aria-label="选择复核零件"></nav>
+<div id="info" aria-live="polite"></div>
+<p class="note">内置摇臂与补切工程的程序长度不同。画质设置只影响显示，现有加工偏差依然保留。请以原始网格、三维验收和实测结果判断加工精度。</p>
+</main>
+<script type="application/json" id="data">__AXIS_DATA__</script>
+<script>
+const byId=id=>document.getElementById(id)
+const {metrics,cases,names,performance:frames,images}=JSON.parse(byId('data').textContent)
+const groups=[['old','live','4'],['old','4']]
+const labels={old:'5.12　常规采样',live:'5.13　实时超采样',4:'5.13　静止细化'}
+const modes={'5.12':'5.12　常规采样',plain:'5.13　常规采样',live:'5.13　实时超采样',wide:'5.13　超宽屏'}
+const nameOf=i=>i===0?'normal':'wide'
+let region=0,size=0
+function select(id,i){
+ Array.from(byId(id).children).forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)))
+}
+function cell(tag,text){
+ const e=document.createElement(tag)
+ e.textContent=text
+ return e
+}
+function row(id,values){
+ const line=document.createElement('tr')
+ line.append(...values.map(v=>cell('td',v)))
+ byId(id).append(line)
+}
+groups.forEach((keys,i)=>{
+ const v=metrics.views[nameOf(i)]
+ keys.forEach(key=>{
+  const e=v.results[key].edges
+  row('edges',[v.width+' × '+v.height+'　'+labels[key],...e.map(r=>r.rms.toFixed(4)),...e.map(r=>r.contrast.toFixed(1))])
+ })
+})
+for(const f of frames){
+ row('speed',[modes[f.mode],f.w+' × '+f.h,f.t,f.median_ms.toFixed(2),f.p95_ms.toFixed(2),f.cut_mm3.toFixed(4)])
+}
+Object.keys(names).forEach((key,i)=>{
+ const b=document.createElement('button')
+ const thumb=new Image()
+ thumb.src=images['case-'+key]
+ thumb.alt=''
+ b.append(thumb,names[key])
+ b.onclick=()=>{
+  select('cases',i)
+  const r=cases[key]
+  byId('info').replaceChildren(
+    cell('div',names[key]+'　·　'+r.segments.toLocaleString('zh-CN')+' 段　·　去料 '+r.removed.toFixed(3)+' mm³　·　'+r.triangles.toLocaleString('zh-CN')+' 个三角面'),
+    cell('code','原始 STL　SHA-256　'+r.raw))
+ }
+ byId('cases').append(b)
+})
+byId('cases').firstElementChild.click()
+const pictures={}
+function display(){
+ select('region',region)
+ select('size',size)
+ const prefix=nameOf(size)
+ const {width:w,height:h,results}=metrics.views[prefix]
+ const scale=h/648
+ const [cx,cy]=region===0?[356,391]:[536,362]
+ const side=Math.round(112*scale)
+ const crop=region===2?[0,0,w,h]:[Math.round(w/2+(cx-448)*scale-side/2),Math.round(h/2+(cy-324)*scale-side/2),side,side]
+ const comp=byId('comp')
+ comp.replaceChildren()
+ comp.className=size?'wide':''
+ for(const key of groups[size]){
+  const card=document.createElement('article')
+  const title=cell('h3',labels[key])
+  if(region<2)title.append(cell('b',results[key].edges[region].rms.toFixed(4)+' px'))
+  const canvas=document.createElement('canvas')
+  canvas.width=crop[2]
+  canvas.height=crop[3]
+  canvas.style.imageRendering=region===2?'auto':'pixelated'
+  const path=prefix+'-'+key
+  if(!pictures[path]){
+   const img=new Image()
+   img.src=images[path]
+   pictures[path]=img
+  }
+  const img=pictures[path]
+  img.decode().then(()=>{
+   canvas.getContext('2d').drawImage(img,...crop,0,0,crop[2],crop[3])
+  }).catch(()=>{byId('gain').textContent='浏览器未能解码原图，请重新打开完整报告。'})
+  card.append(title,canvas,cell('small',w+' × '+h+'　·　'+({old:'4× MSAA',live:'宽高各加倍后按面积平均',4:'四轮静止采样，共八个子像素位置'})[key]))
+  comp.append(card)
+ }
+ const pct=results.old.edges.map((r,i)=>Math.round(100*(1-results['4'].edges[i].rms/r.rms))+'%')
+ byId('gain').textContent='与 5.12 相比，静止细化后左边起伏减少 '+pct[0]+'，右边减少 '+pct[1]+'。'
+ byId('caption').textContent=(region===2?'整图缩放适配页面。':'局部按像素放大，不做平滑插值。')+
+   (size?'超宽屏在运动时沿用 4× MSAA，停稳后在当前分辨率下细化。':'自适应模式会在帧耗时较低时开启实时超采样。画面停稳 180 毫秒后开始细化。')
+}
+Array.from(byId('region').children).forEach((b,i)=>b.onclick=()=>{region=i;display()})
+Array.from(byId('size').children).forEach((b,i)=>b.onclick=()=>{size=i;display()})
+display()
+</script>
+</body>
+</html>

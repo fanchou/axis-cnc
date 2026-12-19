@@ -1,0 +1,38 @@
+{
+  "impeller": {
+    "title": "分流式扭叶叶轮",
+    "diameter": 144, "base": 7, "bore": 16, "hub_d": 34, "hub_h": 39, 
+    "pairs": 9, "sweep_deg": 58, "lean_deg": 13, "blade_tip_r": 70,
+    "features": "9 枚主叶片及 9 枚短分流叶片，变高变厚扭转放样，锥形轮毂和轴孔键槽"
+  },
+  "gear": {
+    "title": "腹板式渐开线齿轮",
+    "module": 4, "teeth": 34, "pressure_deg": 20, "width": 18, "bore": 24, 
+    "boss_d": 48, "boss_h": 26, "windows": 8,
+    "features": "34 齿，模数 4，压力角 20°，双面减薄腹板，圆角扇窗和轴孔键槽"
+  },
+  "yoke": {
+    "title": "双耳回转支座",
+    "length": 142, "width": 96, "base": 12, "axis_z": 48, "ear_spacing": 82, 
+    "journal_d": 30, "foot_bore": 8.5, "ear_t": 16,
+    "features": "两侧贯通轴孔、外侧轴承沉台、对置六孔阵列、加强肋与四角沉孔"
+  },
+  "plate": {
+    "title": "蛇形流道冷板",
+    "length": 160, "width": 110, "base": 18, "lanes": 6, "pitch": 12, 
+    "slot_w": 8, "slot_depth": 9, "port_d": 7, "screw_d": 5.5, "seal_depth": 1.8,
+    "features": "六道连续回弯流道，底面进出水口、环形密封槽、十二处沉孔"
+  },
+  "barrel": {
+    "title": "闭槽圆柱凸轮",
+    "diameter": 96, "flange_d": 120, "base": 9, "body_h": 68, "bore": 26,
+    "cycles": 3, "lift": 24, "slot_h": 10, "slot_depth": 7,
+    "features": "三周期闭合变高曲线槽，带键孔轴套、双面台阶、分度安装法兰"
+  },
+  "rocker": {
+    "title": "三支点轻量化摇臂",
+    "length": 166, "width": 114, "base": 16, "pivot_d": 28, "small_d": 14, 
+    "end_d": 18, "rib": 6, "pivot_h": 28,
+    "features": "三处阶梯轴座、圆弧过渡外缘、三角贯穿减重窗与两面等距沉腔"
+  }
+}

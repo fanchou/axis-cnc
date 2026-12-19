@@ -1,0 +1,167 @@
+name: CI (macOS & Windows)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos:
+    name: macOS (Apple Silicon · Metal Zero-Readback)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Setup Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Rust format & clippy (-D warnings)
+        run: |
+          cargo fmt --manifest-path native/Cargo.toml --check
+          cargo clippy --manifest-path native/Cargo.toml --release --all-targets -- -D warnings
+
+      - name: Test macOS Metal IOSurface zero-readback & performance
+        run: |
+          cargo test --manifest-path native/Cargo.toml --release gpu_zero_readback -- --nocapture
+
+      - name: Run full Rust test suite
+        run: |
+          cargo test --manifest-path native/Cargo.toml --release -- --test-threads=3
+
+      - name: Flutter pub get, analyze & test
+        run: |
+          flutter pub get
+          flutter analyze lib test cad/advanced/verify_ui_test.dart
+          flutter test --no-pub
+
+      - name: Build macOS Release app
+        run: |
+          chmod +x macos/scripts/build_rust.sh
+          flutter build macos --release --no-pub
+
+      - name: Verify bundled dylib, Runner exports & live Metal zero-readback FFI
+        run: |
+          APP="build/macos/Build/Products/Release/cnc.app"
+          EXE="$APP/Contents/MacOS/cnc"
+          DYLIB="$APP/Contents/Frameworks/libcnc_engine.dylib"
+          test -f "$EXE"
+          test -f "$DYLIB"
+          file "$EXE" "$DYLIB"
+          echo "--- Verifying Runner C exports for zero-readback texture bridge ---"
+          nm -gU "$EXE" | grep -E "axis_texture_(main_id|detail_id|present)"
+          echo "--- Verifying native dylib GPU zero-readback exports ---"
+          nm -gU "$DYLIB" | grep -E "cnc_(enable_gpu|frame_gpu|gpu_handles)"
+          echo "--- Running end-to-end Metal IOSurface FFI benchmark on shipped dylib ---"
+          python3 scripts/verify_native_gpu.py "$DYLIB"
+
+      - name: Package macOS Release artifact
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/macos/Build/Products/Release/cnc.app \
+            dist/AXIS-CNC-macOS-arm64.zip
+          shasum -a 256 dist/AXIS-CNC-macOS-arm64.zip
+
+      - name: Upload macOS Release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AXIS-CNC-macOS-arm64
+          path: dist/AXIS-CNC-macOS-arm64.zip
+
+  windows:
+    name: Windows (x64 · DX12/DXGI Zero-Readback)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Setup Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Rust format & clippy (-D warnings)
+        shell: pwsh
+        run: |
+          cargo fmt --manifest-path native/Cargo.toml --check
+          cargo clippy --manifest-path native/Cargo.toml --release --all-targets -- -D warnings
+
+      - name: Run full Rust test suite
+        shell: pwsh
+        run: |
+          cargo test --manifest-path native/Cargo.toml --release -- --test-threads=3
+
+      - name: Flutter pub get, analyze & test
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter analyze lib test cad/advanced/verify_ui_test.dart
+          flutter test --no-pub
+
+      - name: Build Windows Release app
+        shell: pwsh
+        run: |
+          flutter build windows --release --no-pub
+
+      - name: Verify bundled DLL & Runner exports
+        shell: pwsh
+        run: |
+          $release = "build\windows\x64\runner\Release"
+          if (-not (Test-Path "$release\cnc.exe")) { throw "cnc.exe missing" }
+          if (-not (Test-Path "$release\cnc_engine.dll")) { throw "cnc_engine.dll missing" }
+          $bytes = [System.IO.File]::ReadAllBytes("$release\cnc.exe")
+          $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+          foreach ($sym in @("axis_texture_main_id", "axis_texture_detail_id", "axis_texture_present")) {
+            if (-not $text.Contains($sym)) { throw "Missing export $sym in cnc.exe" }
+          }
+          Write-Host "Verified cnc.exe exports and cnc_engine.dll bundle."
+
+      - name: Package Windows Release artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "dist\AXIS-CNC-Windows-x64.zip" -Force
+          Get-FileHash dist\AXIS-CNC-Windows-x64.zip -Algorithm SHA256
+
+      - name: Upload Windows Release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AXIS-CNC-Windows-x64
+          path: dist/AXIS-CNC-Windows-x64.zip

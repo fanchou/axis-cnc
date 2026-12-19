@@ -1,0 +1,128 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "rocker",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 166.0
+    },
+    "stock_d1": {
+      "source": "assumption",
+      "value": 114.0
+    },
+    "stock_d2": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "pivot_0_d0": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "pivot_0_diameter": {
+      "source": "assumption",
+      "value": 28.0
+    },
+    "pivot_1_d0": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "pivot_1_diameter": {
+      "source": "assumption",
+      "value": 14.0
+    },
+    "pivot_2_d0": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "pivot_2_diameter": {
+      "source": "assumption",
+      "value": 18.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "box_solid",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0",
+        "stock_d1",
+        "stock_d2"
+      ]
+    },
+    {
+      "id": "pivot_0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "pivot_0_d0"
+      ],
+      "diameter": "pivot_0_diameter",
+      "origin": [
+        26.0,
+        29.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_pivot_0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "pivot_0"
+      ]
+    },
+    {
+      "id": "pivot_1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "pivot_1_d0"
+      ],
+      "diameter": "pivot_1_diameter",
+      "origin": [
+        144.0,
+        29.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_pivot_1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_pivot_0",
+        "pivot_1"
+      ]
+    },
+    {
+      "id": "pivot_2",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "pivot_2_d0"
+      ],
+      "diameter": "pivot_2_diameter",
+      "origin": [
+        62.0,
+        94.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_pivot_2",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_pivot_1",
+        "pivot_2"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

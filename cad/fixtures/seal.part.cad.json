@@ -1,0 +1,247 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "seal",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "stock_diameter": {
+      "source": "assumption",
+      "value": 70.0
+    },
+    "pilot_d0": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "pilot_diameter": {
+      "source": "assumption",
+      "value": 24.0
+    },
+    "bolt0_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "bolt0_diameter": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "bolt1_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "bolt1_diameter": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "bolt2_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "bolt2_diameter": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "bolt3_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "bolt3_diameter": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "bolt4_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "bolt4_diameter": {
+      "source": "assumption",
+      "value": 5.0
+    },
+    "bolt5_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "bolt5_diameter": {
+      "source": "assumption",
+      "value": 5.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0"
+      ],
+      "diameter": "stock_diameter"
+    },
+    {
+      "id": "pilot",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "pilot_d0"
+      ],
+      "diameter": "pilot_diameter",
+      "origin": [
+        0,
+        0,
+        12
+      ]
+    },
+    {
+      "id": "cut_pilot",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "pilot"
+      ]
+    },
+    {
+      "id": "bolt0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt0_d0"
+      ],
+      "diameter": "bolt0_diameter",
+      "origin": [
+        28.0,
+        0.0,
+        10
+      ]
+    },
+    {
+      "id": "cut_bolt0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_pilot",
+        "bolt0"
+      ]
+    },
+    {
+      "id": "bolt1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt1_d0"
+      ],
+      "diameter": "bolt1_diameter",
+      "origin": [
+        14.000000000000004,
+        24.24871130596428,
+        10
+      ]
+    },
+    {
+      "id": "cut_bolt1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_bolt0",
+        "bolt1"
+      ]
+    },
+    {
+      "id": "bolt2",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt2_d0"
+      ],
+      "diameter": "bolt2_diameter",
+      "origin": [
+        -13.999999999999993,
+        24.248711305964285,
+        10
+      ]
+    },
+    {
+      "id": "cut_bolt2",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_bolt1",
+        "bolt2"
+      ]
+    },
+    {
+      "id": "bolt3",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt3_d0"
+      ],
+      "diameter": "bolt3_diameter",
+      "origin": [
+        -28.0,
+        3.429011037612589e-15,
+        10
+      ]
+    },
+    {
+      "id": "cut_bolt3",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_bolt2",
+        "bolt3"
+      ]
+    },
+    {
+      "id": "bolt4",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt4_d0"
+      ],
+      "diameter": "bolt4_diameter",
+      "origin": [
+        -14.000000000000012,
+        -24.248711305964278,
+        10
+      ]
+    },
+    {
+      "id": "cut_bolt4",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_bolt3",
+        "bolt4"
+      ]
+    },
+    {
+      "id": "bolt5",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt5_d0"
+      ],
+      "diameter": "bolt5_diameter",
+      "origin": [
+        14.000000000000004,
+        -24.24871130596428,
+        10
+      ]
+    },
+    {
+      "id": "cut_bolt5",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_bolt4",
+        "bolt5"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

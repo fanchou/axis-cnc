@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIS 5.4 · 材质与装夹实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101317;color:#f4f5f7;font:15px/1.7 "Microsoft YaHei UI",sans-serif}
+main{max-width:1160px;margin:auto;padding:30px 4vw 45px}header,nav,.pair{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}header{border-bottom:1px solid #3a4048;padding-bottom:18px;justify-content:space-between}
+header b{font:bold italic 23px Arial;letter-spacing:2px}h1{font-size:22px}h2{font-size:19px;margin-top:28px}h2 i,header b{color:#ff7654}
+h2 i{font:16px Consolas;margin-right:12px}nav{margin:14px 0;gap:7px}
+button{appearance:none;font:inherit;color:#e3e9f1;border:1px solid #40464e;background:#20262e;padding:6px 13px;cursor:pointer;border-radius:4px}
+button[aria-pressed=true]{background:#442b26;border-color:#ff7855;color:#ff9e83}button:hover{border-color:#d9e2ec}
+figure,aside{flex:1;min-width:280px;align-self:stretch;background:#191e25;overflow:hidden;border-radius:5px}
+img{width:100%;display:block}figcaption{padding:9px 14px;font-size:14px}
+p,small,footer{color:#acb8c7}p{margin:9px 0}strong{color:#59d7ac}aside{padding:16px 22px}aside div{display:flex;justify-content:space-between;border-bottom:1px solid #353b42;padding:8px 0}
+aside span{font:17px/1.5 Consolas,monospace;color:#e7edf3}footer{margin-top:25px;border-top:1px solid #333b43;padding-top:14px;overflow-wrap:anywhere}a{color:#79c2ff}
+@media(max-width:680px){.pair{display:block}figure,aside{margin-bottom:10px;min-width:0}header{display:block}}
+</style>
+<main>
+<header><b>AXIS 5.4</b><h1>工件材质与装夹复核</h1><small>Windows x64　·　离线仿真</small></header>
+<h2><i>01</i>工件底面实际接触了哪里</h2>
+<p>选择一个工件，对照加工结束的实料和转台。右图的<strong>绿色斜纹</strong>标出当前余料接触支撑面的网格，点击右侧按钮可隐藏标记。</p>
+<nav id="fixtures"></nav>
+<div class="pair"><figure><img id="left" alt="刀路结束后的工件"><figcaption id="lc"></figcaption></figure>
+<figure><img id="right" alt="转台夹具与底面接触网格"><figcaption id="rc"></figcaption></figure></div>
+<p id="note"></p>
+<p id="negative"></p>
+<h2><i>02</i>同一段刀路切换材料</h2>
+<p id="same"></p>
+<nav id="alloys"></nav>
+<div class="pair"><figure><img id="part" alt="相同时刻的仿真余料"><figcaption id="label"></figcaption></figure>
+<aside id="metrics"></aside></div>
+<footer>图像由发布版 Rust 内核渲染。支撑面积按底面网格统计，未计算夹持力、摩擦、粘接强度或松脱。质量和功率使用参考<a href="https://www.lacc.edu/sites/lacc.edu/files/2022-08/MetalAlloydensity.pdf">密度</a>和<a href="https://www.machiningdoctor.com/glossary/specific-cutting-force-kc-kc1/">比切削力</a>估算。切换材质不自动重算进给、转速或刀路。仅用于仿真。<p id="stamp"></p></footer>
+</main>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id),img=data.images,fx=data.fixtures;
+function button(group,text,tap){
+ const b=document.createElement('button');b.textContent=text;b.type='button';b.onclick=tap;el(group).append(b);return b;
+}
+function mark(group,idx){[...el(group).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===idx))}
+const options=[['bond','腹板式渐开线齿轮'],['rails','蛇形流道冷板'],['round','空间凸轮槽盘']];
+let focus=0,show=true;
+options.forEach((row,i)=>button('fixtures',row[1],()=>{focus=i;draw()}));
+const toggle=button('fixtures','',()=>{show=!show;draw()});toggle.style.marginLeft='auto';
+function draw(){
+ mark('fixtures',focus);const [id,title]=options[focus],r=fx[id];
+ el('left').src=img[id+'-mounted'];el('right').src=img[id+(show?'-contact':'')];
+ el('lc').textContent=title+'　·　'+r.fixture;
+ el('rc').textContent='底面接触 '+r.seated_mm2.toFixed(2)+' mm²　·　'+(r.bonded?'底板螺钉 '+r.fasteners+' 颗':'夹爪接触 '+r.jaw_contacts+' / '+r.jaws);
+ toggle.textContent=show?'隐藏接触区':'显示接触区';
+ el('note').textContent=id==='bond'?'六颗螺钉将底板固定到转台，工件靠 0.3 mm 灰色胶层定位。底面接触从毛坯的 '+fx.bond_blank.seated_mm2.toFixed(2)+' mm² 减至 '+r.seated_mm2.toFixed(2)+' mm²。轮缘和中心凸台仍接触胶层。':
+ id==='rails'?'侧面由两只夹爪对夹，底面仅两条区域压在 8 mm 平行垫铁上。':'四个径向夹爪从两个方向夹持圆坯，底面按名义台面平面计算。';
+}
+draw();
+el('negative').textContent='冷板反例　·　移除平行垫铁并保留同一刀路，第 '+data.alarm.line+' 行在 '+data.alarm.time.toFixed(3)+' 秒停机，原因为'+data.alarm.reason+'。';
+el('same').textContent='空间凸轮槽盘　·　第 '+data.line+' 行　·　'+data.seconds.toFixed(3)+' 秒。八次切换均保留去料量 '+data.removed_mm3.toFixed(3)+' mm³，体积去除率 '+data.speed_cm3_min.toFixed(3)+' cm³/min。';
+function choose(i){
+ mark('alloys',i);const c=data.materials[i];el('part').src=img[c.id];el('label').textContent=c.name+'　·　保持刀具位置与已切除的体积';
+ const pairs=[['密度',c.density.toFixed(2)+' g/cm³'],['参考比切削力',c.kc.toFixed(0)+' N/mm²'],['剩余质量',c.remaining_g.toFixed(2)+' g'],['切屑质量',c.chips_g.toFixed(2)+' g'],['当前功率',c.instant_kw.toFixed(3)+' kW'],['全程峰值功率',c.peak_kw.toFixed(3)+' kW'],['全程峰值扭矩',c.peak_nm.toFixed(3)+' N·m']];
+ el('metrics').innerHTML=pairs.map(([k,v])=>'<div>'+k+'<span>'+v+'</span></div>').join('');
+}
+data.materials.forEach((m,i)=>button('alloys',m.name,()=>choose(i)));choose(0);
+el('stamp').textContent='cnc_engine.dll　SHA-256　'+data.engine_sha256;
+</script>
+</html>

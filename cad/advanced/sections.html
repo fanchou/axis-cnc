@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIS 5.10　七件加工对照</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--line:#303942;--muted:#a6b4c1;--teal:#63d7bf;--warm:#ffc061;--ink:#eef4fa;--bg:#0d1014}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1380px;padding:26px 4vw 40px;margin:auto}
+header,.bar,.group,nav,.keys{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.bar{justify-content:space-between} header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+b.brand{font:bold italic 24px Arial;letter-spacing:2px;color:#ff795a}
+.tag,small,footer,.note,#program{color:var(--muted);font-size:13px}
+h1{font-size:18px;font-weight:550;margin:0 0 0 6px}h2{font-size:clamp(22px,2vw,28px);letter-spacing:.02em;margin:0}
+h3{font-size:16px;margin:0}p{margin:6px 0}nav{gap:5px;padding:18px 0 22px}
+button{font:inherit;cursor:pointer;background:transparent;color:#bfcbd7;padding:6px 12px;border:1px solid var(--line);border-radius:5px}
+button:hover{background:#262f39;color:#fff}button[aria-pressed=true]{background:#344653;border-color:#586e7e;color:white}
+nav button[aria-pressed=true]{color:#fff;background:#48291f;border-color:#b06246}
+button:focus-visible,input:focus-visible,.viewport:focus-within{outline:2px solid var(--teal);outline-offset:2px}
+.good{color:var(--teal)}.warn{color:var(--warm)}.bad{color:#ff7879}#verdict{padding:3px 11px;border:1px solid;border-radius:4px;font-weight:600}
+#explain{color:#c4ced7;margin:4px 0 18px}section,aside{border:1px solid var(--line);border-radius:9px;background:#161b21;overflow:hidden;min-width:0}
+.split{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-bottom:16px}
+.strip{padding:11px 18px}.strip button{font-size:13px;padding:4px 10px}.strip .group{gap:5px}
+.viewport{position:relative;aspect-ratio:1024/704;background:#0e1115;overflow:hidden;user-select:none;--cut:48%}
+.viewport img,.viewport input{position:absolute;inset:0;width:100%;height:100%;margin:0;pointer-events:none}
+.viewport input{opacity:0;cursor:ew-resize;pointer-events:auto;z-index:3}
+#reference{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#divider{position:absolute;height:100%;border-right:1px solid #e9f8ffcc;left:var(--cut)}
+#divider:after{content:'↔';position:absolute;top:49%;left:0;transform:translate(-50%,-50%);border-radius:22px;background:#dfecf3;color:#132530;font:bold 19px/30px Arial;text-align:center;width:30px}
+.label{position:absolute;top:12px;padding:3px 10px;background:#13191dd9;border:1px solid #39434a;border-radius:5px;font-size:12px}
+#refName{left:16px}#outputName{right:16px}.caption{padding:10px 18px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+aside{padding:17px 20px}.hero{padding:6px 0 15px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#volume{font:500 clamp(30px,3vw,42px)/1.15 Consolas,monospace;letter-spacing:-.04em}#delta{font-size:16px}
+table{width:100%;border-spacing:0;text-align:right;white-space:nowrap}
+th,td{font-weight:400;padding:7px 0 7px 8px;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0;color:var(--muted)}
+thead th{font-size:12px;color:var(--muted)}#matrix{margin:10px 0 6px;font-size:13px}
+#matrix td{padding-block:5px}.gridtable{overflow:auto}#program{margin:10px 0 0}
+canvas{width:100%;height:clamp(200px,23vw,345px);display:block;background:#0c1014;cursor:crosshair;touch-action:pan-y}
+.keys{gap:18px;font-size:13px}#probe{font-family:Consolas,monospace;color:var(--teal)}.keys span:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;margin-right:6px;border-radius:2px}
+#column{display:block;width:100%;accent-color:var(--teal);cursor:ew-resize;margin:0}
+#legend{color:#afc6d7}#pos{color:#c8d4dd;font-family:Consolas,monospace}footer{padding:15px 0 0}#cycles{margin-top:6px;color:#d4e2ed}
+@media(max-width:1000px){.split{grid-template-columns:1fr}main{max-width:820px}.strip,.caption,aside{padding-inline:14px}}
+@media(max-width:530px){main{padding:15px 12px}nav button{font-size:13px;padding:5px 9px}h1{margin:0}th,td{font-size:12px}#matrix td,#matrix th{font-size:11px}.keys{gap:10px}}
+</style>
+<main>
+<header><div class="group"><b class="brand">AXIS</b><small>5.10.0</small><h1>七件加工对照</h1></div><div class="tag" id="summary"></div></header>
+<nav id="parts" aria-label="选择零件"></nav>
+<div class="bar" aria-live="polite"><h2 id="name"></h2><span id="verdict"></span></div>
+<p id="explain"></p>
+<div class="split">
+<section>
+<div class="bar strip"><h3>终态对照</h3><div class="group" id="modes">
+<button data-choice="before">5.9 实料</button><button data-choice="cad">CAD 目标</button><button data-choice="raw">原始网格</button>
+</div></div>
+<div class="viewport" id="viewer">
+<img id="result" alt="5.10 去料终态"><img id="reference" alt="对照图">
+<div id="divider"></div><span class="label" id="refName"></span><span class="label" id="outputName">5.10 实料</span>
+<input type="range" id="wipe" min="0" max="100" value="48" aria-label="移动分隔线对比表面">
+</div>
+<div class="caption"><small>拖动分隔线对比同一视角下的表面</small><small id="coverage"></small></div>
+</section>
+<aside>
+<div class="bar"><h3>默认网格余料</h3><small id="revision"></small></div>
+<div class="hero"><span id="volume"></span><span>mm³</span><b id="delta" class="good"></b></div>
+<table><thead><tr><th>测量项</th><th>5.9</th><th>5.10</th></tr></thead><tbody id="metrics"></tbody></table>
+<div class="gridtable"><table id="matrix"><thead><tr><th>方向</th><th>间距 mm</th><th>余料 mm³</th><th>余料超差列</th><th>缺料超差列</th></tr></thead><tbody id="grids"></tbody></table></div>
+<div id="program"></div>
+<div id="rest" hidden style="margin-top:12px;color:var(--muted);line-height:1.6"></div>
+</aside>
+</div>
+<section>
+<div class="bar strip"><div class="group"><h3>实料剖面</h3><button id="xz">XZ</button><button id="yz">YZ</button></div><span id="pos"></span>
+<div class="keys"><span id="legend">实料</span><span id="extra" class="warn"></span><span id="missing" class="bad"></span></div></div>
+<canvas id="plot" aria-label="Z 向材料区间剖面"></canvas>
+<div class="strip"><input type="range" id="column" aria-label="逐列读数" min="0" step="1">
+<div class="caption" style="padding:7px 0 0"><span id="probe"></span><small>点选剖面或移动滑块逐列读数</small></div></div>
+</section>
+<footer>
+<p id="cycles"></p>
+<p>余料限值 0.05 mm，缺料限值 0.02 mm。剖面按 Z 向原始网格等比例绘制，着色包含限值内差值。要查看其他截面，请在桌面版打开「报告 → 实料剖面」。</p>
+<p>X、Y 方向各自重放刀具扫掠。STEP 测点取自原始曲面，沿法向检查接触。投影偏差与法向偏差可能不同。工时取自程序模拟，未标定实机动态、刀具挠曲和装夹误差。结果仅用于离线仿真。</p>
+</footer>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/, media=/*MEDIA*/;
+const el=id=>document.getElementById(id);
+const write=(id,txt)=>{el(id).textContent=txt};
+const fmt=(v,n=3)=>v.toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n});
+const accepted=c=>Object.values(c.grids).every(g=>g.passed)&&!(c.step.excess||c.step.short||c.step.missed||c.step.unresolved);
+const all=Object.values(data.cases);
+write('summary',all.filter(accepted).length+' / '+all.length+' 件通过全部抽检　·　'+data.events+' 次换刀　·　'+fmt(data.samples,0)+' 个换刀采样时刻');
+const details={
+ impeller:'9 枚主叶片和 9 枚分流叶片追加 Ø2.7 球刀精修。查看叶根和叶背之间的橙色余料，判断下一次进刀的位置。',
+ barrel:'连续回转铣削三周期闭槽，按刀刃和刀杆可达范围修正两侧槽壁。双面补铣键槽和倒角。',
+ gear:'采用两把 90° V 形刀修整孔缘、扇窗与薄腹板转角，齿根与窄角仍有余料。',
+ plate:'使用带圆角的预制坯。改进了斜向刀具求交和预制坯边界判断，原有的 36 个未判定点已能测量。',
+ yoke:'分度加工双侧轴承孔、端盖沉孔和耳顶圆弧。检查支座加强肋和台肩附近的轴向遮挡。',
+ rocker:'保留背面切削结果，翻面加工减重腔、加强筋与阶梯孔。可对照侧壁及筋条交汇处。',
+ rose:'整块黄铜双面加工。两档 Z 向网格与 STEP 测点通过，X、Y 侧向仍有超差列，需复核花瓣侧壁。'
+};
+let key='impeller',mode='before',plane='yz',index=0,startX=0,dx=1;
+const cases=data.cases;
+for(const [k,c] of Object.entries(cases)){
+ const b=document.createElement('button');
+ b.textContent=c.name;b.dataset.choice=k;b.onclick=()=>select(k);el('parts').append(b);
+}
+function press(id,value){for(const b of el(id).children)b.setAttribute('aria-pressed',String(b.dataset.choice===value))}
+function compare(){
+ press('modes',mode);
+ el('reference').src=media[key][mode];
+ write('refName',{before:'5.9 实料',cad:'CAD 目标',raw:'5.10 原始网格'}[mode]);
+ el('reference').alt=el('refName').textContent;
+}
+for(const b of el('modes').children)b.onclick=()=>{mode=b.dataset.choice;compare()};
+function wipe(){el('viewer').style.setProperty('--cut',el('wipe').value+'%')}
+el('wipe').oninput=wipe;
+el('viewer').onpointermove=e=>{
+ if(e.buttons!==1||e.pointerType!=='mouse')return;
+ const rect=el('viewer').getBoundingClientRect();
+ el('wipe').value=Math.round(100*(e.clientX-rect.left)/rect.width);
+ wipe();
+};
+function select(k){
+ key=k;const c=cases[k],g=c.grids.base,s=c.step,a=c.old;
+ press('parts',k);
+ write('name',c.name);write('explain',c.note||details[k]);
+ write('revision',c.rest?'已追加补切':c.updated?'已重编刀路':'沿用原刀路');
+ write('verdict',accepted(c)?'通过本次抽检':'未通过全部抽检');
+ el('verdict').className=accepted(c)?'good':'warn';
+ el('result').src=media[k].after;compare();
+ write('coverage','Z 向目标去除覆盖率 '+fmt(g.coverage_pct,4)+'%');
+ write('volume',fmt(g.residual_mm3));
+ write('delta',c.updated?'−'+fmt(100*(1-g.residual_mm3/a.volume),2)+'%':'持平');
+ el('metrics').innerHTML=[
+  ['余料体积 mm³',fmt(a.volume),fmt(g.residual_mm3)],
+  ...(a.fine===undefined?[]:[['加密余料 mm³',fmt(a.fine),fmt(c.grids.fine.residual_mm3)]]),
+  ['STEP 余料超差点',a.excess,s.excess],
+  ['STEP 未判定点',a.unresolved,s.unresolved],
+  ['模拟工时 h',fmt(a.total/3600,2),fmt(c.total/3600,2)]
+ ].map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+ const count=(n,cls)=>'<td class="'+(n?cls:'good')+'">'+fmt(n,0)+'</td>';
+ el('grids').innerHTML=Object.entries(c.grids).map(([axis,m])=>{
+  const title={base:'Z 默认',fine:'Z 加密',x:'X 侧向',y:'Y 侧向'}[axis];
+  const pitch=m.step.map(n=>+n.toFixed(5));
+  return '<tr><td>'+title+'</td><td>'+[...new Set(pitch)].join(' × ')+'</td><td>'+fmt(m.residual_mm3)+'</td>'+count(m.high,'warn')+count(m.deep,'bad')+'</tr>';
+ }).join('');
+ write('program','STEP 已判定 '+s.measured+' / '+(s.measured+s.unresolved)+' 点，缺料超差 '+s.short+' 点。');
+ const box=el('rest');
+ box.hidden=!c.rest;
+ box.replaceChildren();
+ if(c.rest){
+  const r=c.rest,o=r.options,b=document.createElement('a');
+  b.href=r.path;b.download=r.path.split('/').pop();b.textContent='保存补切工程';b.style.color='var(--teal)';
+  const location=g.left_at?'最大余量位置为 ('+g.left_at.map(v=>fmt(v)).join(', ')+') mm。':'';
+  box.append('T'+r.tool+'　Ø'+o.diameter+' mm　A'+o.angle+'°  C'+o.c+'°　行距 '+o.step+' mm　分层 '+o.depth+' mm',document.createElement('br'),
+   '伸出 / 刀径 '+fmt(o.length/o.diameter,2)+'　·　增加 '+fmt(r.seconds/60,1)+' 分钟　·　排除 '+r.blocked+' 组受阻路径',document.createElement('br'),
+   location,' ',b);
+ }
+ write('cycles',fmt(c.segments,0)+' 个运动段　·　'+c.cycles.length+' 次换刀　·　'+
+    (c.cycles.length?'T'+c.cycles[0].old+c.cycles.map(q=>' → T'+q.new).join(''):'')+'　·　换刀期间去料量不变');
+ section(plane);
+}
+function section(p){
+ plane=p;
+ for(const id of ['xz','yz'])el(id).setAttribute('aria-pressed',String(id===p));
+ const r=media[key][p],cross=media[key][p==='xz'?'yz':'xz'];
+ write('pos',(p==='xz'?'Y':'X')+' = '+fmt(r.position,4)+' mm');
+ write('extra','余料 '+fmt(r.extra_mm2)+' mm²');
+ write('missing','缺料 '+fmt(r.missing_mm2,4)+' mm²');
+ el('column').max=r.columns.length-1;
+ point(Math.round((cross.position-r.origin)/r.pitch-.5));
+}
+function point(n){
+ const r=media[key][plane];
+ index=Math.max(0,Math.min(r.columns.length-1,n));
+ el('column').value=index;
+ const col=r.columns[index];
+ const length=i=>fmt(col[i].reduce((total,[a,b])=>total+b-a,0),4);
+ const at=r.origin+(index+.5)*r.pitch;
+ write('probe',plane[0].toUpperCase()+' = '+fmt(at,4)+' mm　·　实料 '+col[0].length+' 层　·　余料 '+length(1)+' mm　·　缺料 '+length(2)+' mm');
+ draw();
+}
+el('xz').onclick=()=>section('xz');el('yz').onclick=()=>section('yz');
+el('column').oninput=()=>point(+el('column').value);
+const plot=el('plot');
+function lookup(e){point(Math.floor((e.clientX-plot.getBoundingClientRect().left-startX)/dx))}
+plot.onpointerdown=lookup;
+plot.onpointermove=e=>{if(e.buttons===1)lookup(e)};
+function draw(){
+ const r=media[key][plane],w=plot.clientWidth,h=plot.clientHeight,scale=window.devicePixelRatio||1;
+ if(!w||!h)return;
+ const width=r.pitch*r.columns.length;
+ const px=Math.min((w-26)/width,(h-32)/-r.floor);
+ dx=px*r.pitch;
+ startX=(w-width*px)/2;
+ const y0=(h+r.floor*px)/2;
+ plot.width=Math.round(w*scale);plot.height=Math.round(h*scale);
+ const ctx=plot.getContext('2d');
+ ctx.scale(scale,scale);
+ const grid=[1,2,5,10,20,50,100].find(v=>v*px>=38)||100;
+ ctx.fillStyle='#25303a';
+ for(let x=w/2;x<w;x+=grid*px){
+  ctx.fillRect(Math.round(x),0,1,h);ctx.fillRect(Math.round(w-x),0,1,h);
+ }
+ for(let y=y0;y<h;y+=grid*px)ctx.fillRect(0,Math.round(y),w,1);
+ const colors=['#afc6d7','#ffc061','#ff7879'];
+ for(let type=0;type<3;type++){
+  ctx.fillStyle=colors[type];ctx.beginPath();
+  r.columns.forEach((c,i)=>{
+   for(const [lo,hi] of c[type])ctx.rect(startX+dx*i,y0-hi*px,dx,(hi-lo)*px);
+  });
+  ctx.fill();
+ }
+ ctx.fillStyle='#63d7bf';
+ ctx.fillRect(Math.round(startX+(index+.5)*dx),0,1,h);
+ ctx.fillStyle='#9daebd';ctx.font='12px Consolas, monospace';
+ ctx.fillText(grid+' mm / 格',8,13);
+}
+new ResizeObserver(draw).observe(plot);
+select(key);
+</script>
+</html>

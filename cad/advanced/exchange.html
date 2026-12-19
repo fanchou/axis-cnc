@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIS 5.9　自动换刀复核</title>
+<style>
+:root{color-scheme:dark;--green:#7ae1be;--amber:#ffc57d;--line:#2e3943;--panel:#151d25}*{box-sizing:border-box}body{background:#0c1218;color:#eef3f6;font:14px/1.65 'Segoe UI','Microsoft YaHei UI',sans-serif;margin:0;font-variant-numeric:tabular-nums}main{width:min(1300px,94vw);margin:auto;padding:25px 0 48px}header,.flex,nav{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}header strong{font:700 22px Consolas;letter-spacing:5px}small,footer,p,.label{color:#a7b4bf}h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3vw,34px);font-weight:600}h2{font-size:20px}h3{font-size:16px}p{margin-top:5px}section{margin-top:26px}.green{color:var(--green)}.amber{color:var(--amber)}
+.top{justify-content:space-between;margin:22px 0 17px;gap:20px}.metric{padding:0 19px;border-left:1px solid var(--line)}b{display:block;font:600 24px Consolas,monospace}video{width:100%;display:block;aspect-ratio:16/9;background:#050608}.hero{display:grid;grid-template-columns:2.25fr 1fr;gap:16px;align-items:center}.box,video{background:var(--panel);border:1px solid var(--line);border-radius:8px}aside{padding:17px}#stages{margin-top:10px}button{cursor:pointer;color:#dce8ed;font:inherit;border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:7px 12px}button:hover,button:focus-visible{border-color:var(--green)}#stages button{width:100%;display:flex;justify-content:space-between;gap:9px;border:none;border-top:1px solid var(--line);padding:5px 6px;font-size:13px}#stages button:hover{background:#24333f}#stages button.active,button[aria-pressed=true]{background:var(--green);color:#122126;font-weight:600}nav{margin:14px 0}.scroll{overflow:auto;margin-top:11px}table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right;font-size:13px}th,td{padding:11px 15px;border-bottom:1px solid var(--line)}th{font-weight:500;color:#aabac6;background:#202933}td{font-family:Consolas,'Microsoft YaHei UI',monospace}td:first-child,th:first-child{text-align:left}tr:last-child td{border:0}tr:hover td{background:#1e2a32}footer{margin-top:26px;border-top:1px solid var(--line);padding-top:14px;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:1030px){.hero{grid-template-columns:1fr}#stages{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}}@media(max-width:590px){#stages{grid-template-columns:1fr}b{font-size:19px}.metric{padding:0 9px}.label{font-size:12px}nav{gap:5px}button{padding:6px 9px}}
+</style>
+<main>
+<header><strong><span class="green">◩</span> AXIS <small>5.9</small></strong><small>V5 系列　 /　 八位圆盘刀库　 /　 离线仿真</small></header>
+<div class="flex top"><div><h1>自动换刀复核</h1><p>双耳回转支座　·　完整动作与半速近景</p></div><div class="flex" id="stats"></div></div>
+<div class="hero"><video id="film" controls muted playsinline preload="auto" src="ATC.mp4"></video><aside class="box">
+<h3>第一次交接　/　T1 → T2</h3><p>点击阶段，定位到原速回放的对应时刻。</p><div id="stages"></div></aside></div>
+<section><h2>逐次换刀记录</h2><p>每次换刀在十个阶段各抽取 12 帧，检查刀位、主轴占用和去料量，再倒放至交接前复查。坐标差仅描述模型内部的一致性。</p><nav id="parts"></nav>
+<div class="box scroll"><table><thead><tr><th>刀号</th><th>刀位</th><th>程序行</th><th>起始时间</th><th>周期 s</th><th>交接新增去料 mm³</th><th>刀尖返回差 mm</th><th>倒放复核</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section><h2>七件几何回归</h2><p>5.9 与 5.8 使用相同原程序。独立比较默认与加密 Z 网格、X 和 Y 侧向网格、STEP 法向点和去料 STL 文件。残料为默认 Z 向网格读数。方向栏列出有超差的位置。</p>
+<div class="box scroll"><table><thead><tr><th>零件</th><th>换刀次数</th><th>换刀合计 s</th><th>残料 mm³</th><th>网格超差方向</th><th>STEP 未判定</th><th>与 5.8 对照</th></tr></thead><tbody id="all"></tbody></table></div>
+<p>侧向投影与曲面法向反映不同的偏差。刀尖返回差为换刀前后机床坐标的距离。未模拟拉刀力、磨损、振动、液压及传感器故障，不能据此放行实机生产。</p></section>
+<footer id="engine"></footer>
+</main><script>
+const data=/*DATA*/;
+const el=k=>document.getElementById(k),list=Object.values(data.cases),film=el('film');
+const metric=(n,v)=>'<div class="metric"><div class="label">'+n+'</div><b class="green">'+v+'</b></div>';
+el('stats').innerHTML=metric('受测零件',list.length)+metric('换刀周期',data.events)+metric('检查时刻',data.samples.toLocaleString('zh-CN'));
+const change=data.movie.change,bounds=[change.start,...change.edges,change.end].map(t=>t-change.start);
+const stages=['退刀与对位','主轴定向','刀库进给','承接旧刀 · 松刀','主轴抬升','刀盘转位','主轴落座','拉紧新刀','刀库退回','返回加工位'];
+const add=(parent,title,click)=>{const b=document.createElement('button');b.innerHTML=title;b.onclick=click;el(parent).appendChild(b);return b};
+const phases=stages.map((name,i)=>add('stages','<span>'+String(i+1).padStart(2,'0')+'　'+name+'</span><span>'+(bounds[i+1]-bounds[i]).toFixed(2)+' s</span>',()=>{film.pause();film.currentTime=(bounds[i]+bounds[i+1])*.5}));
+film.ontimeupdate=()=>{let t=film.currentTime;if(t>=bounds[10])t=bounds[1]+(t-bounds[10])*.5; phases.forEach((b,i)=>b.className=bounds[i]<=t&&t<bounds[i+1]?'active':'')};film.ontimeupdate();
+const clock=s=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60].map(v=>String(v).padStart(2,'0')).join(':');
+const row=cells=>'<tr><td>'+cells.join('</td><td>')+'</td></tr>';
+const buttons=list.map((c,i)=>add('parts',c.name,()=>select(i)));
+function select(i){
+  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+  el('rows').innerHTML=list[i].changes.map(c=>row(['T'+c.old+' → T'+c.new,c.source+' → '+c.target,'L'+c.line,clock(c.start),c.seconds.toFixed(3),(c.removed_after-c.removed_before).toFixed(4),c.tcp_return_mm.toFixed(6),c.rewind?'一致':'待复核'])).join('')
+}
+select(0);
+el('all').innerHTML=list.map(c=>{
+  const failed=Object.entries({base:'Z',fine:'加密 Z',x:'X',y:'Y'}).filter(([k])=>!c.grids[k].passed).map(([,v])=>v);
+  return row([c.name,c.changes.length,c.changes.reduce((s,v)=>s+v.seconds,0).toFixed(2),c.grids.base.residual_mm3.toFixed(3),failed.length?'<span class="amber">'+failed.join(' / ')+'</span>':'无',c.step.unresolved,Object.values(c.unchanged).every(Boolean)?'<span class="green">一致</span>':'需复核'])
+}).join('');
+el('engine').textContent='发布内核 SHA-256　'+data.engine;
+</script></html>

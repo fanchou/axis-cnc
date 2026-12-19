@@ -1,0 +1,309 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "barrel",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 9.0
+    },
+    "stock_diameter": {
+      "source": "assumption",
+      "value": 120.0
+    },
+    "bore_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "bore_diameter": {
+      "source": "assumption",
+      "value": 26.0
+    },
+    "foot_0_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_0_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_1_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_1_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_2_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_2_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_3_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_3_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_4_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_4_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_5_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_5_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_6_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_6_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "foot_7_d0": {
+      "source": "assumption",
+      "value": 11.0
+    },
+    "foot_7_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0"
+      ],
+      "diameter": "stock_diameter"
+    },
+    {
+      "id": "bore",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bore_d0"
+      ],
+      "diameter": "bore_diameter",
+      "origin": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bore",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "bore"
+      ]
+    },
+    {
+      "id": "foot_0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_0_d0"
+      ],
+      "diameter": "foot_0_diameter",
+      "origin": [
+        54.0,
+        0.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bore",
+        "foot_0"
+      ]
+    },
+    {
+      "id": "foot_1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_1_d0"
+      ],
+      "diameter": "foot_1_diameter",
+      "origin": [
+        38.18376618407357,
+        38.18376618407357,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_0",
+        "foot_1"
+      ]
+    },
+    {
+      "id": "foot_2",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_2_d0"
+      ],
+      "diameter": "foot_2_diameter",
+      "origin": [
+        3.3065463576978537e-15,
+        54.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_2",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_1",
+        "foot_2"
+      ]
+    },
+    {
+      "id": "foot_3",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_3_d0"
+      ],
+      "diameter": "foot_3_diameter",
+      "origin": [
+        -38.18376618407356,
+        38.18376618407357,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_3",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_2",
+        "foot_3"
+      ]
+    },
+    {
+      "id": "foot_4",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_4_d0"
+      ],
+      "diameter": "foot_4_diameter",
+      "origin": [
+        -54.0,
+        6.6130927153957075e-15,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_4",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_3",
+        "foot_4"
+      ]
+    },
+    {
+      "id": "foot_5",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_5_d0"
+      ],
+      "diameter": "foot_5_diameter",
+      "origin": [
+        -38.183766184073576,
+        -38.18376618407356,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_5",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_4",
+        "foot_5"
+      ]
+    },
+    {
+      "id": "foot_6",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_6_d0"
+      ],
+      "diameter": "foot_6_diameter",
+      "origin": [
+        -9.91963907309356e-15,
+        -54.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_6",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_5",
+        "foot_6"
+      ]
+    },
+    {
+      "id": "foot_7",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "foot_7_d0"
+      ],
+      "diameter": "foot_7_diameter",
+      "origin": [
+        38.183766184073555,
+        -38.183766184073576,
+        -1
+      ]
+    },
+    {
+      "id": "drill_foot_7",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_foot_6",
+        "foot_7"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

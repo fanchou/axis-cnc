@@ -1,0 +1,182 @@
+{
+  "model": "plate",
+  "title": "蛇形流道冷板",
+  "unit": "mm",
+  "feature_stages": 6,
+  "fcstd_reload": true,
+  "step_reload": true,
+  "closed": true,
+  "solid_count": 1,
+  "valid": true,
+  "faces": 93,
+  "size": [
+    160.0,
+    110.0,
+    18.0
+  ],
+  "volume_mm3": 251443.40428,
+  "step_volume_delta_mm3": 0.0,
+  "stl_linear_deflection_mm": 0.0001,
+  "stl_angular_deflection_rad": 0.008,
+  "stl_triangles": 226812,
+  "stl_solid": true,
+  "stl_connected_components": 1,
+  "stl_self_intersections": false,
+  "stl_volume_mm3": 251443.44140930814,
+  "solid_probes": [
+    {
+      "feature": "密封槽外侧至螺孔之间",
+      "xyz": [
+        67.8,
+        16,
+        17
+      ],
+      "material": true
+    },
+    {
+      "feature": "回转弯头与密封槽之间",
+      "xyz": [
+        63,
+        -24.0,
+        17
+      ],
+      "material": true
+    },
+    {
+      "feature": "端口贯穿",
+      "xyz": [
+        -56,
+        -30.0,
+        1
+      ],
+      "material": false
+    },
+    {
+      "feature": "流道 1",
+      "xyz": [
+        0,
+        -30.0,
+        10
+      ],
+      "material": false
+    },
+    {
+      "feature": "筋 1",
+      "xyz": [
+        0,
+        -24.0,
+        10
+      ],
+      "material": true
+    },
+    {
+      "feature": "流道 2",
+      "xyz": [
+        0,
+        -18.0,
+        10
+      ],
+      "material": false
+    },
+    {
+      "feature": "筋 2",
+      "xyz": [
+        0,
+        -12.0,
+        10
+      ],
+      "material": true
+    },
+    {
+      "feature": "流道 3",
+      "xyz": [
+        0,
+        -6.0,
+        10
+      ],
+      "material": false
+    },
+    {
+      "feature": "筋 3",
+      "xyz": [
+        0,
+        0.0,
+        10
+      ],
+      "material": true
+    },
+    {
+      "feature": "流道 4",
+      "xyz": [
+        0,
+        6.0,
+        10
+      ],
+      "material": false
+    },
+    {
+      "feature": "筋 4",
+      "xyz": [
+        0,
+        12.0,
+        10
+      ],
+      "material": true
+    },
+    {
+      "feature": "流道 5",
+      "xyz": [
+        0,
+        18.0,
+        10
+      ],
+      "material": false
+    },
+    {
+      "feature": "筋 5",
+      "xyz": [
+        0,
+        24.0,
+        10
+      ],
+      "material": true
+    },
+    {
+      "feature": "流道 6",
+      "xyz": [
+        0,
+        30.0,
+        10
+      ],
+      "material": false
+    },
+    {
+      "feature": "槽底",
+      "xyz": [
+        0,
+        -30.0,
+        8.9
+      ],
+      "material": true
+    },
+    {
+      "feature": "密封槽",
+      "xyz": [
+        0,
+        39,
+        17.85
+      ],
+      "material": false
+    },
+    {
+      "feature": "密封槽底",
+      "xyz": [
+        0,
+        39,
+        16.099999999999998
+      ],
+      "material": true
+    }
+  ],
+  "stl_partition_faces": 306
+}

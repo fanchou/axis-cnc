@@ -1,0 +1,159 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "jig",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 80.0
+    },
+    "stock_d1": {
+      "source": "assumption",
+      "value": 56.0
+    },
+    "stock_d2": {
+      "source": "assumption",
+      "value": 14.0
+    },
+    "stud1_d0": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "stud1_diameter": {
+      "source": "assumption",
+      "value": 6.0
+    },
+    "stud3_d0": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "stud3_diameter": {
+      "source": "assumption",
+      "value": 6.0
+    },
+    "stud5_d0": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "stud5_diameter": {
+      "source": "assumption",
+      "value": 6.0
+    },
+    "stud7_d0": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "stud7_diameter": {
+      "source": "assumption",
+      "value": 6.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "box_solid",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0",
+        "stock_d1",
+        "stock_d2"
+      ]
+    },
+    {
+      "id": "stud1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stud1_d0"
+      ],
+      "diameter": "stud1_diameter",
+      "origin": [
+        10.0,
+        13.0,
+        -1
+      ]
+    },
+    {
+      "id": "cut_stud1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "stud1"
+      ]
+    },
+    {
+      "id": "stud3",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stud3_d0"
+      ],
+      "diameter": "stud3_diameter",
+      "origin": [
+        10.0,
+        43.0,
+        -1
+      ]
+    },
+    {
+      "id": "cut_stud3",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_stud1",
+        "stud3"
+      ]
+    },
+    {
+      "id": "stud5",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stud5_d0"
+      ],
+      "diameter": "stud5_diameter",
+      "origin": [
+        70.0,
+        13.0,
+        -1
+      ]
+    },
+    {
+      "id": "cut_stud5",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_stud3",
+        "stud5"
+      ]
+    },
+    {
+      "id": "stud7",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stud7_d0"
+      ],
+      "diameter": "stud7_diameter",
+      "origin": [
+        70.0,
+        43.0,
+        -1
+      ]
+    },
+    {
+      "id": "cut_stud7",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_stud5",
+        "stud7"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

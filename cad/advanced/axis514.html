@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIS 5.14 · 摇臂凸台精修验收</title>
+<style>
+:root{color-scheme:dark;--teal:#70e8c8;--soft:#a6b9c9;--edge:#30404e}
+*{box-sizing:border-box}
+body{background:#10151c;color:#e7f1f7;max-width:1240px;padding:28px 4vw;margin:auto;font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.line{justify-content:space-between}
+header{color:var(--soft);border-bottom:1px solid var(--edge);padding-bottom:14px}
+strong{color:white;font:italic bold 22px Consolas,monospace;letter-spacing:3px}
+strong::before{content:'△';color:#ff6946;margin-right:10px}
+h1{font-size:clamp(22px,3vw,32px);margin:20px 0 4px}
+h2{font-size:18px;margin:22px 0 8px}
+p{color:var(--soft);margin:4px 0 14px}
+button{font:inherit;cursor:pointer;color:#d7e3ee;border:1px solid var(--edge);background:#171e27;padding:5px 13px;border-radius:5px}
+button[aria-pressed=true]{color:var(--teal);background:#193932;border-color:#499884}
+button:hover{border-color:var(--teal)}
+#stage{position:relative;width:100%;aspect-ratio:2.45;overflow:hidden;border-radius:7px;margin-top:13px;isolation:isolate;background:#0c1014;--pos:47%}
+#stage img{width:100%;display:block;position:absolute;inset:0;height:100%;object-fit:cover;transform:scale(var(--zoom,1));transform-origin:var(--at,center);object-position:50% 56%}
+#prior{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+#stage span{position:absolute;top:12px;left:12px;background:#0f1721e6;color:#ffb577;padding:3px 10px;font-size:13px;border-radius:4px}
+#stage span:last-child{left:auto;right:12px;color:var(--teal)}
+#divider{position:absolute;left:var(--pos);top:0;bottom:0;width:2px;background:#f2ffffc9}
+#range{width:100%;accent-color:var(--teal);cursor:ew-resize;display:block;margin:10px 0}
+#hint{font-size:13px;text-align:center}
+section{border-top:1px solid var(--edge);margin-top:20px}
+.wrap{overflow:auto}table{border-collapse:collapse;white-space:nowrap;width:100%}
+td,th{font-weight:normal;padding:8px;border-bottom:1px solid var(--edge);text-align:right}th{color:var(--soft)}
+th:first-child,td:first-child{text-align:left;padding-left:0}b{font-weight:600;color:var(--teal)}
+svg{display:block;width:100%;min-width:580px;background:#0d1219;border-radius:6px}
+small{font-size:13px;color:var(--soft)}
+#readout{padding-top:12px}
+@media(max-width:650px){body{font-size:13px;padding:14px}#stage{aspect-ratio:1.7}button{padding:5px 8px}#stage span{font-size:11px;top:6px;padding:3px 6px}}
+</style>
+</head>
+<body>
+<header><strong>AXIS</strong><span>5.14　/　三支点轻量化摇臂　/　离线仿真</span></header>
+<h1>凸台精修前后，余料留在哪里</h1>
+<p>原有程序保留至最后一次主轴停止。新增 T4 圆柱壁精铣和 T5 成形刀精修，使用相同的毛坯、CAD 目标、材料间距和渲染设置。</p>
+<div class="line"><nav id="view" aria-label="选择观察位置"><button>整件</button><button>主轴座</button><button>短臂衬套座</button><button>长臂衬套座</button></nav>
+<nav aria-label="对比方式"><button id="old">看旧版</button><button id="mid">对半看</button><button id="new">看新版</button></nav></div>
+<div id="stage"><img id="after" alt="5.14 精修完成"><div id="prior"><img id="before" alt="5.13 去料终态"></div><div id="divider"></div><span id="left">5.13　精修前</span><span id="right">5.14　精修后</span></div>
+<input id="range" type="range" value="47" min="0" max="100" aria-label="调整精修前后画面的分界">
+<p id="hint">拖动滑块对照同一位置。上图取自实际去料终态，已隐藏机床与刀具。</p>
+<section><h2 id="title">径向截面</h2>
+<div class="wrap"><svg viewBox="0 0 935 305" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="原始与精修后的半径偏差曲线">
+<g font-size="13" fill="#aabcca">
+<text x="20" y="26">沿半径的偏差 / mm</text><text x="688" y="26" fill="#ffb571">━ 精修前</text><text x="793" y="26" fill="#70e8c8">━ 精修后</text>
+<g id="ticks"></g>
+<path d="M599 46V246" stroke="#8c9aab" stroke-dasharray="5 5"/>
+<text x="310" y="59">圆柱壁</text><text x="618" y="59">45° 根部斜面</text>
+<text x="898" y="292" text-anchor="end">Z 坐标 / mm</text>
+</g>
+<polyline id="curve0" stroke="#ffb571" stroke-width="2.1" fill="none"/>
+<polyline id="curve1" stroke="#70e8c8" stroke-width="2.1" fill="none"/>
+</svg></div>
+<p id="readout"></p>
+<small>按 +X 方向取 621 条径向射线，比较当前半径与设计半径。图中负 Z 方向向右。下表采用 STEP 曲面法向，两种方向上的偏差数值可能不同。</small>
+</section>
+<section><h2>三个凸台的 STEP 法向验收</h2>
+<div class="wrap"><table><thead><tr><th>测量区域</th><th>测点数</th><th>原最大余料 / mm</th><th>新最大余料 / mm</th><th>新最大过切 / mm</th><th>超差点数变化</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>每个凸台取 120 个方位。余料限值 0.05 mm，过切限值 0.02 mm。<b>128,520 个局部测点全部在限值内。</b>原粗加工留下的微小过切仍可测得，精修无法补回已切掉的材料。</p></section>
+<section><h2>整件仍有余料</h2>
+<p id="bulk"></p><p>0.25 mm 网格上的余料变化包含圆柱壁、根部和上沿。0.125 mm 网格独立重算同一刀路。两档均未检出超限过切，整件仍有欠切。请勿以局部通过代替整件验收或实机放行。</p></section>
+<section><h2>在应用里回放</h2><p>打开「零件库 → 三支点轻量化摇臂」，点击底部「凸台精修」，再按空格。从第 61,675 行开始观察 T4 切至 Z −10.9。第 61,696 行执行 M6，换上 Ø2.4 mm、夹角 90°、平尖 0.2 mm 的 T5。完成后，可用「原始网格」复查材料采样。</p></section>
+<script type="application/json" id="data">__AXIS_DATA__</script>
+<script>
+const el=id=>document.getElementById(id)
+const {before,after,images,baselineFine}=JSON.parse(el('data').textContent)
+el('before').src=images[0]
+el('after').src=images[1]
+function split(v){
+ el('range').value=v
+ el('stage').style.setProperty('--pos',v+'%')
+ el('left').hidden=v<20
+ el('right').hidden=v>80
+}
+el('range').oninput=()=>split(+el('range').value)
+el('old').onclick=()=>split(100)
+el('mid').onclick=()=>split(50)
+el('new').onclick=()=>split(0)
+const X=z=>70+(-z-8.9)*264.5
+const Y=r=>244-r*815
+function tick(x,y,tx,ty,text,endX,endY){
+ const ns='http://www.w3.org/2000/svg'
+ const t=document.createElementNS(ns,'text')
+ t.setAttribute('x',tx);t.setAttribute('y',ty);t.setAttribute('text-anchor','middle')
+ t.textContent=text
+ const path=document.createElementNS(ns,'path')
+ path.setAttribute('stroke','#283949')
+ path.setAttribute('d','M'+x+' '+y+'L'+endX+' '+endY)
+ el('ticks').append(path,t)
+}
+for(let i=0;i<=4;i++){
+ const y=Y(i*.05)
+ tick(70,y,38,y+5,(i*.05).toFixed(2),891,y)
+}
+for(const z of [-9,-9.5,-10,-10.5,-10.9,-11.4,-12]){
+ const x=X(z)
+ tick(x,48,x,267,z.toFixed(1),x,244)
+}
+const views=Array.from(el('view').children)
+function show(i){
+ views.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
+ el('stage').style.setProperty('--zoom',i?'3':'1')
+ el('stage').style.setProperty('--at',['center','16% 54%','82% 81%','46% 22%'][i])
+ const j=Math.max(0,i-1)
+ const q=after.probes[j]
+ el('title').textContent=q.name+'　·　根部径向截面'
+ for(const [k,r] of [before,after].entries()){
+  const points=r.radial[j].map(([z,target,actual])=>X(z).toFixed(2)+','+Y(actual-target).toFixed(2)).join(' ')
+  el('curve'+k).setAttribute('points',points)
+ }
+ const feature=after.features.find(v=>v.radius===q.r)
+ el('readout').textContent='R'+q.r+' mm　·　精铣外壁 L'+feature.wall_line+'　·　修根 L'+feature.form_line+'　·　上沿倒角 L'+feature.rim_line
+}
+views.forEach((b,i)=>b.onclick=()=>show(i))
+show(1)
+for(const [key,title] of [['wall','圆柱壁下段'],['bevel','根部斜面'],['flat','水平环面'],['rim','上沿倒角']]){
+ const [old,now]=[before,after].map(r=>{
+  const points=key==='rim'?r.rims:r.probes.map(q=>q[key])
+  return {n:points.reduce((n,p)=>n+p.n,0),hi:Math.max(0,...points.map(p=>p.high)),over:Math.max(0,...points.map(p=>-p.low)),bad:points.reduce((n,p)=>n+p.left+p.gouge,0)}
+ })
+ const row=document.createElement('tr')
+ for(const value of [title,now.n.toLocaleString('zh-CN'),old.hi.toFixed(5),now.hi.toFixed(5),now.over.toFixed(5),old.bad+' → '+now.bad]){
+  const td=document.createElement('td');td.textContent=value;row.append(td)
+ }
+ el('rows').append(row)
+}
+el('bulk').textContent='整件估计余料在常规网格上从 '+before.left.toFixed(2)+' 降至 '+after.left.toFixed(2)+' mm³，在加密网格上从 '+baselineFine.toFixed(2)+' 降至 '+after.fine.left.toFixed(2)+' mm³。'
+</script>
+</body></html>

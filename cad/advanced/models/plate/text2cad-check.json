@@ -1,0 +1,64 @@
+{
+  "schema_version": "text2cad.brep_report.v1",
+  "passed": true,
+  "source": "step_reload_brepcheck_occt_diagnostics_v1",
+  "valid_solid": true,
+  "solid_count": 1,
+  "face_count": 20,
+  "edge_count": 108,
+  "closed_shell": true,
+  "non_manifold": false,
+  "self_intersection": false,
+  "tolerance_max_mm": 1e-7,
+  "tolerance_min_mm": 1e-7,
+  "tolerance_mean_mm": 9.999999999999998e-8,
+  "tolerance_p95_mm": 1e-7,
+  "tolerance_sample_count": 344,
+  "tolerance_vertex_count": 216,
+  "tolerance_vertex_max_mm": 1e-7,
+  "tolerance_edge_count": 108,
+  "tolerance_edge_max_mm": 1e-7,
+  "tolerance_face_count": 20,
+  "tolerance_face_max_mm": 1e-7,
+  "checks": [
+    {
+      "name": "valid_solid",
+      "passed": true,
+      "evidence": "direct",
+      "message": "OpenCascade reload/BRepCheck reported a valid solid"
+    },
+    {
+      "name": "solid_count",
+      "passed": true,
+      "evidence": "direct",
+      "message": "STEP reload reported 1 solid(s), 20 face(s)"
+    },
+    {
+      "name": "closed_shell",
+      "passed": true,
+      "evidence": "direct",
+      "message": "OCCT edge-face adjacency reports a closed shell"
+    },
+    {
+      "name": "non_manifold",
+      "passed": true,
+      "evidence": "direct",
+      "message": "OCCT edge-face adjacency found no non-manifold edges"
+    },
+    {
+      "name": "self_intersection",
+      "passed": true,
+      "evidence": "direct",
+      "message": "OCCT self-interference analyzer found no self-intersections"
+    },
+    {
+      "name": "tolerance_max_mm",
+      "passed": true,
+      "evidence": "direct",
+      "message": "OCCT reported max subshape tolerance 0.000000 mm; limit is 0.100000 mm; mean=0.000000 mm, p95=0.000000 mm, sample_count=344; vertex_max=0.000000, edge_max=0.000000, face_max=0.000000"
+    }
+  ],
+  "issues": [],
+  "warnings": [],
+  "errors": []
+}

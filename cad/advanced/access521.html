@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIS 5.21 · 叶轮进刀空间</title>
+<style>
+*{box-sizing:border-box}body{background:#09121a;color:#e9f2f5;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:0}
+main{max-width:1260px;margin:auto;padding:24px clamp(14px,3vw,38px)}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #32414c;padding-bottom:17px}header b{font:italic bold 22px Arial;letter-spacing:1px}header span,strong,.active{color:#64edc8}a{color:#94b6ca}h1{font-size:clamp(24px,3vw,34px);margin:22px 0 4px}p{margin:6px 0 14px;color:#9cb1c2}
+.grid{display:grid;grid-template-columns:254px minmax(0,1fr);gap:18px;margin:24px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}section,nav{background:#111f2a;border:1px solid #2b3c47;border-radius:13px;padding:16px}
+button{background:none;border:1px solid transparent;border-bottom-color:#273845;cursor:pointer;color:#ccdae4;display:flex;justify-content:space-between;width:100%;padding:10px 8px;font:inherit;font-size:14px;gap:9px;white-space:nowrap}
+button:hover,button.active{background:#183b3e;border:1px solid #45baa6;border-radius:6px}button i{font:13px/1.6 Consolas;color:#f6ba81}
+h2,h3{margin:0;font-size:18px}small{color:#a6bdce}svg{width:100%;display:block}svg text{fill:#b1c6d2;font:13px Consolas}circle.dot:hover {stroke:white;stroke-width:2}
+#position,#point{font:14px/1.7 Consolas,"Microsoft YaHei";font-variant-numeric:tabular-nums;color:#c7d8e3}
+#point{display:block;background:#0e1921;padding:9px 14px;border-radius:6px;margin:12px 0}
+.note{margin-top:10px;border-left:2px solid #ffb677;padding-left:13px;font-size:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}nav div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}nav button{padding:8px 4px;font-size:12px}}
+@media(max-width:650px){.two,nav div{grid-template-columns:1fr}}
+</style></head>
+<body><main><header><b>△ AXIS <span>5.21</span></b><a href="index.html">返回整件去料对照</a></header>
+<h1>叶轮的哪些位置能让球刀进入？</h1>
+<p>9 个余料超差点和 1 个未解点。5 个位置在 T8 的角度样本中有候选方向。选取测点查看两种刀径的差别。</p>
+<div class="grid"><nav><h3>STEP 测点</h3><small>点号 · 面号 / 法向余料</small><div id="pick"></div></nav>
+<div><div class="row"><h2 id="name"></h2><strong id="result"></strong></div><p id="position"></p>
+<div class="two" id="plots"></div>
+<output id="point" aria-live="polite"></output><p>从圆心向外，A 轴从 0° 增至 35°，步长 2.5°。沿圆周按 C 轴每 5° 取样，正上方为 0°。悬停或点击圆点可查看角度。</p>
+<div class="row"><small><span style="color:#60e3c2">●</span> 可尝试进刀　<span style="color:#d38b61">●</span> 受网格阻挡　<span style="color:#536476">●</span> 不在刀球工作半球　◌ 未命中</small></div>
+</div></div>
+<p class="note">球心沿 STEP 外法向留 0.015 mm，检测半径增加 0.005 mm。按球头从主轴侧直线接近的条件筛查目标三角网格。未验证余料、刀杆、刀柄、夹具、支撑和整段运动。未找到方向仅说明这组参数下的抽样结果。未解点的偏差仍未知。</p>
+</main><script id="payload" type="application/json">__DATA__</script><script>
+'use strict';
+const el=id=>document.getElementById(id),data=JSON.parse(el('payload').textContent),rows=data.records;
+const fmt=n=>Number(n).toFixed(4),names=['工作半球外','受阻','有候选方向','未命中'],colors=['#354958','#d38b61','#60e3c2','#f5df95'];
+const selectText=r=>'点 '+r.point+' · 面 '+r.face;
+function plot(r,id){
+ const t=r.tools[id];let dots='';
+ data.angles.forEach(([a,c],i)=>{
+   const rad=c*Math.PI/180,rr=a*4,kind=+t.mask[i],x=170+rr*Math.sin(rad),y=173-rr*Math.cos(rad);
+   dots+='<circle class="dot" data-pt="'+id+'-'+i+'" cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+Math.min(3.4,rr*.038||3.4).toFixed(2)+'" fill="'+colors[kind]+'"><title>A '+a+'°　C '+c+'° · '+names[kind]+'</title></circle>';
+ });
+ return '<section><div class="row"><h3>T'+id+'   Ø'+(t.ball_radius_mm*2).toFixed(1)+' mm</h3><strong>'+t.free+' 个候选</strong></div>'+
+ '<svg viewBox="0 0 340 346" role="img" aria-label="T'+id+' 可进刀方向"><path stroke="#2d4350" d="M170 30V316 M26 173H314"/><text x="155" y="20">C 0°</text><text x="316" y="177">90°</text><text x="155" y="339">180°</text><text x="0" y="177">−90°</text>'+dots+'</svg><small>检查 '+t.hemisphere+' 个方向，受阻 '+t.obstructed+' 个，未命中 '+t.no_hit+' 个。</small></section>';
+}
+function choose(i){
+ const r=rows[i];el('name').textContent=selectText(r);
+ el('result').textContent=r.tools['8'].free?'有候选方向，需复查全刀具':'本轮未找到候选方向';
+ el('position').textContent='XYZ　'+r.xyz.map(fmt).join('　')+' mm　｜　法向　'+r.normal.map(fmt).join('　');
+ el('plots').innerHTML=plot(r,'4')+plot(r,'8');
+ el('point').textContent='T4 与 T8 各取样 '+data.angles.length+' 个姿态。灰色方向排除在球头接触检查之外。';
+ el('pick').innerHTML=rows.map((q,k)=>'<button data-row="'+k+'" class="'+(i===k?'active':'')+'">'+selectText(q)+'<i>'+(q.error_mm==null?'未解':fmt(q.error_mm)+' mm')+'</i></button>').join('');
+}
+el('pick').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.row)};
+function show(e){const c=e.target.closest('[data-pt]');if(c)el('point').textContent='T'+c.dataset.pt.split('-')[0]+'　'+c.textContent}
+el('plots').onpointerover=show;el('plots').onclick=show;
+choose(rows.findIndex(r=>r.tools['4'].free>0));
+</script></body></html>

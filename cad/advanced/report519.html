@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.19 · 五轴加工与几何验收</title>
+<style>
+:root{color-scheme:dark;--base:#0b1118;--edge:#293642;--paper:#121c25;--soft:#93a7b8;--ink:#eef5fa;--a:#62e6c4;--warn:#ffbe73}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1368px;margin:auto;padding:28px clamp(16px,4vw,54px) 52px}
+header,section,footer{padding:20px 0;border-top:1px solid var(--edge)}
+header,.head,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:10px 0 20px;border:0}header b{font:italic 800 25px Arial;letter-spacing:1px}header small{color:var(--a);letter-spacing:2px;font-weight:600}
+h1,h2,h3,p{margin:5px 0 10px}h1{font-size:clamp(26px,3vw,40px);line-height:1.25}h2{font-size:23px}h3{font-size:17px}
+p,footer{color:var(--soft);font-size:14px}strong,.ok{color:var(--a)}.hold{color:var(--warn)}
+.grid,.split{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}.split{grid-template-columns:1fr 1fr}
+.box,figure,.scroll{margin:0;border:1px solid var(--edge);border-radius:10px;background:var(--paper);overflow:hidden}
+.box{padding:13px 17px}.box b{display:block;font:600 24px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+figcaption{display:flex;justify-content:space-between;padding:9px 14px;color:#bed1dd;font-size:13px}
+img{display:block;width:100%;aspect-ratio:1.54;object-fit:cover}#part{aspect-ratio:960/660;object-fit:contain}
+button{border:1px solid #455869;border-radius:7px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;padding:7px 14px;cursor:pointer}
+button:hover,button.active{border-color:var(--a);color:var(--a);background:#162f31}button:focus-visible,input:focus-visible{outline:2px solid var(--a)}
+input{flex:1;min-width:140px;accent-color:var(--a)}small{font-size:13px;color:var(--soft)}.num,table,output{font-family:Consolas,"Microsoft YaHei",monospace;font-variant-numeric:tabular-nums}
+#axis{margin:14px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}#axis b{font-size:18px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+td,th{padding:10px 13px;text-align:right;border-bottom:1px solid var(--edge)}td:first-child,th:first-child{text-align:left}th{color:#aac0cf;font-size:13px;font-weight:500}
+tr:last-child td{border:none}tr.picked{background:#183435}td button{border:none;padding:3px 6px;background:transparent;text-align:left}
+.filters{display:flex;flex-wrap:wrap;gap:7px}#notes{min-width:0;display:flex;flex-direction:column;justify-content:center}
+.frame{font:14px Consolas,monospace;color:#fff}.tiny{font-size:12px;word-break:break-all}#case{scroll-margin-top:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}#axis{grid-template-columns:repeat(3,1fr)}.split{grid-template-columns:1fr}.box{padding:10px}.box b{font-size:20px}#axis b{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body><main>
+<header><b>△ AXIS <small>5.19.0</small></b><span>加工仿真与几何验收　/　Windows x64</span></header>
+<section>
+<h1>五轴联动时，切掉了多少材料？</h1>
+<p>同一版 Rust 引擎逐段回放 NC，按毛坯体积变化统计接触。只把两个旋转轴和直线轴同时进给、刀轴方向改变且主轴运转的程序段计入联动。</p>
+<div class="grid" id="totals"></div>
+<div class="head"><h2>偏心球窝　·　R13 曲面</h2><span class="num" id="lines"></span></div>
+<p>Φ3 球头铣刀　/　前倾 5°　/　侧倾 3°　/　摆角上限 24°　/　平面理论残高目标 0.004 mm</p>
+<div class="split">
+<figure><img id="machine" alt="同一时刻的摇篮转台和主轴"><figcaption>加工舱 <span id="timeline" class="frame"></span></figcaption></figure>
+<figure><img id="contact" alt="同一时刻的球刀与余料"><figcaption>刀尖近景 <span class="frame" id="stock"></span></figcaption></figure>
+</div>
+<div class="row"><button id="play">逐帧回放</button><input id="seek" type="range" min="0" max="8" value="4" step="1" aria-label="选择机床与刀尖同步帧"><output id="index"></output></div>
+<div id="axis"></div>
+<p id="detail"></p>
+<p id="radial"></p>
+</section>
+<section>
+<div class="head"><h2>逐件回放结果</h2><div class="filters" id="filters"></div></div>
+<p>选择零件名称查看实际去料后的工件与加密复算结果。旋转占比按 A 或 C 中至少一轴运动的时间计算，两轴同时运动只计一次。</p>
+<div class="scroll"><table><thead><tr><th>零件</th><th>综合抽检</th><th>旋转占比</th><th>联动段</th><th>有去料的联动段</th><th>联动去料 mm³</th><th>余料 mm³</th><th>STEP 超差 / 未解</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="split" id="case"><figure><img id="part" alt="仿真终态毛坯"><figcaption id="caption"></figcaption></figure><div id="notes"></div></div>
+<p id="limits"></p>
+</section>
+<footer>
+<b>读数边界</b>
+<p>有去料的联动段按正体积增量统计，整段运行时间包含进出刀。余料体积采用主网格 Z 射线结果，三个方向重叠，体积不可相加。侧向与局部加密沿指定方向测量，近切线时会放大间隙。未解点单列，无法用零偏差代替。综合抽检由软件当前阈值判定，独立 STEP 抽样另列。</p>
+<p>所有图片均从发布 DLL 的仿真画面取出。固定程序回放与实机加工有差异。转轴动态读数来自插补模型。机床标定、伺服误差、刀具磨损、热变形和夹持刚度仍需实际测量。</p>
+<div class="tiny" id="build"></div>
+</footer>
+</main>
+<script id="dataset" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('dataset').textContent), rows=data.cases, g=data.gauge, frames=data.frames;
+const $=id=>document.getElementById(id), fmt=(x,n=0)=>Number(x).toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n});
+const box=(name,text,style='')=>'<div class="box"><small>'+name+'</small><b class="'+style+'">'+text+'</b></div>';
+const bowl=rows.find(r=>r.key==='bowl');
+const sum=k=>rows.reduce((n,r)=>n+r[k],0);
+$('totals').innerHTML=box('工程回放完成',rows.length+' / '+rows.length)+box('综合抽检达标',rows.filter(r=>r.ok).length+' / '+rows.length,'ok')+box('有去料的五轴联动段',fmt(sum('engaged')),'ok')+box('STEP 独立测点',fmt(sum('points')));
+$('lines').textContent='L'+g.run[2]+' – L'+g.run[3]+'　ΔA '+fmt(g.run[6],2)+'°　ΔC '+fmt(g.run[7],2)+'°';
+$('detail').textContent='联动进给共 '+fmt(bowl.joint)+' 段，其中 '+fmt(bowl.engaged)+' 段有去料，合计 '+fmt(bowl.volume,4)+' mm³。画面取自联动单段去料量最大的连续行程，按原始时刻同步采样，回放速度已放慢。';
+$('radial').textContent='侧向 X / Y 最大余量 '+bowl.sides.map(v=>fmt(v.max,4)).join(' / ')+' mm。把对应位置投到理论球面，沿法向复测为 '+g.radial_at_xy_peaks.map(v=>fmt(v,5)).join(' / ')+' mm。独立球面法向测点 '+fmt(g.points)+' 个，最大余量 '+fmt(g.left_mm,5)+' mm，未解 '+g.unresolved+' 个。侧向超差仍保留。';
+function pick(i){
+ const f=frames[i];
+ $('seek').value=i;
+ $('machine').src=f.machine;
+ $('contact').src=f.contact;
+ $('index').textContent=(i+1)+' / '+frames.length;
+ $('timeline').textContent=fmt(f.t,4)+' s · L'+f.line;
+ $('stock').textContent='ΔV '+fmt(f.removed-frames[0].removed,5)+' mm³';
+ $('axis').innerHTML=f.xyzac.map((v,k)=>box('XYZAC'[k]+(k<3?'　mm':'　°'),fmt(v,3),k>=3?'ok':'')).join('')+box('C 角速度　°/s',fmt(f.rates[4],2));
+}
+let timer=null;
+function stop(){clearInterval(timer);timer=null;$('play').textContent='逐帧回放'}
+$('seek').oninput=e=>{stop();pick(+e.target.value)};
+$('play').onclick=()=>{if(timer!==null){stop();return}pick(0);$('play').textContent='暂停';timer=setInterval(()=>{const i=+$('seek').value+1;pick(i);if(i===frames.length-1)stop()},420)};
+pick(4);
+function choose(key){
+ const r=rows.find(x=>x.key===key);
+ $('part').src=r.pic;
+ $('caption').innerHTML=r.name+'<span class="frame">'+fmt(r.segments)+' 段　'+r.tools+' 把刀</span>';
+ const cell=(n,h,d,p)=>'<tr><td>'+n+'</td><td>'+fmt(h)+'</td><td>'+fmt(d)+'</td><td>'+fmt(p,4)+'</td></tr>';
+ $('notes').innerHTML='<h3>'+r.name+'　<span class="'+(r.ok?'ok':'hold')+'">'+(r.ok?'综合抽检达标':'待复核')+'</span></h3><p>旋转用时 '+fmt(r.rotation,2)+' s，联动进给 '+fmt(r.seconds,2)+' s。换刀 '+r.changes+' 次。<br>主网格余料 '+fmt(r.left,4)+' mm³，全局加密余料 '+fmt(r.fine,4)+' mm³。</p><div class="scroll"><table><thead><tr><th>抽检方向</th><th>余料超差</th><th>缺料超差</th><th>最大余量 mm</th></tr></thead><tbody>'+r.grid.map(z=>cell(...z)).join('')+'</tbody></table></div><p>独立 STEP 法向抽检 '+fmt(r.points)+' 点，余料超差 '+r.high+' 点，缺料超差 '+r.deep+' 点，未解 '+r.unknown+' 点。</p>';
+ $('limits').textContent='该件余料限值 '+fmt(r.tol[0],3)+' mm，缺料限值 '+fmt(r.tol[1],3)+' mm。侧向局部加密覆盖各自的极值邻域，表中的数字按射线计数。'+(r.delta===null?'本版新增零件。':'与 5.16 使用相同 NC，主网格余料变化 '+fmt(r.delta,4)+' mm³。');
+ document.querySelectorAll('#list tr').forEach(x=>x.classList.toggle('picked',x.dataset.key===key));
+}
+const filters=[['全部',r=>true],['五轴联动',r=>r.joint>0],['有旋转',r=>r.rotation>0],['待复核',r=>!r.ok]];
+function table(filter=0){
+ const view=rows.filter(filters[filter][1]);
+ $('list').innerHTML=view.map(r=>'<tr data-key="'+r.key+'"><td><button data-open="'+r.key+'">'+r.name+'</button></td><td class="'+(r.ok?'ok':'hold')+'">'+(r.ok?'达标':'待复核')+'</td><td>'+fmt(100*r.rotation/r.total,3)+'%</td><td>'+fmt(r.joint)+'</td><td>'+fmt(r.engaged)+'</td><td>'+fmt(r.volume,3)+'</td><td>'+fmt(r.left,3)+'</td><td>'+(r.high+r.deep)+' / '+r.unknown+'</td></tr>').join('');
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{choose(b.dataset.open);$('case').scrollIntoView({block:'nearest'})});
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',Number(b.dataset.filter)===filter));
+ choose(view[0].key);
+}
+$('filters').innerHTML=filters.map(([s,fn],k)=>'<button data-filter="'+k+'">'+s+' '+rows.filter(fn).length+'</button>').join('');
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>table(+b.dataset.filter));
+$('build').textContent='引擎 SHA-256　'+data.engine;
+table();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+name: cnc
+description: 数控铣削模拟与刀路校验
+publish_to: none
+version: 5.23.0+28
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter_localizations:
+    sdk: flutter
+  ffi: ^2.1.4
+  file_selector: ^1.0.3
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/samples/
+    - cad/advanced/solid_cam.py
+    - cad/advanced/validation/
+    - cad/advanced/models/rail/both.axis
+    - cad/advanced/models/rail/no_back.axis

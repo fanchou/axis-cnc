@@ -1,0 +1,136 @@
+{
+  "model": "rocker",
+  "title": "三支点轻量化摇臂",
+  "unit": "mm",
+  "feature_stages": 15,
+  "fcstd_reload": true,
+  "step_reload": true,
+  "closed": true,
+  "solid_count": 1,
+  "valid": true,
+  "faces": 149,
+  "size": [
+    159.0,
+    108.0,
+    28.0
+  ],
+  "volume_mm3": 109579.03857,
+  "step_volume_delta_mm3": 0.0,
+  "stl_linear_deflection_mm": 0.015,
+  "stl_angular_deflection_rad": 0.1,
+  "stl_triangles": 17242,
+  "stl_solid": true,
+  "stl_connected_components": 1,
+  "stl_self_intersections": false,
+  "stl_volume_mm3": 109566.0,
+  "solid_probes": [
+    {
+      "feature": "轴孔",
+      "xyz": [
+        -57,
+        -28,
+        24
+      ],
+      "material": false
+    },
+    {
+      "feature": "支承环",
+      "xyz": [
+        -42.0,
+        -28,
+        24
+      ],
+      "material": true
+    },
+    {
+      "feature": "轴肩",
+      "xyz": [
+        -42.0,
+        -28,
+        26
+      ],
+      "material": false
+    },
+    {
+      "feature": "轴孔",
+      "xyz": [
+        61,
+        -28,
+        18
+      ],
+      "material": false
+    },
+    {
+      "feature": "支承环",
+      "xyz": [
+        69.0,
+        -28,
+        18
+      ],
+      "material": true
+    },
+    {
+      "feature": "轴肩",
+      "xyz": [
+        69.0,
+        -28,
+        20
+      ],
+      "material": false
+    },
+    {
+      "feature": "轴孔",
+      "xyz": [
+        -21,
+        37,
+        20
+      ],
+      "material": false
+    },
+    {
+      "feature": "支承环",
+      "xyz": [
+        -11.0,
+        37,
+        20
+      ],
+      "material": true
+    },
+    {
+      "feature": "轴肩",
+      "xyz": [
+        -11.0,
+        37,
+        22
+      ],
+      "material": false
+    },
+    {
+      "feature": "下窗",
+      "xyz": [
+        0,
+        -32,
+        8
+      ],
+      "material": false
+    },
+    {
+      "feature": "下缘",
+      "xyz": [
+        0,
+        -45,
+        8
+      ],
+      "material": true
+    },
+    {
+      "feature": "交点底环",
+      "xyz": [
+        -4.0,
+        -4.0,
+        3
+      ],
+      "material": true
+    }
+  ]
+}

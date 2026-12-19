@@ -1,0 +1,469 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "plate",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 160.0
+    },
+    "stock_d1": {
+      "source": "assumption",
+      "value": 110.0
+    },
+    "stock_d2": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "bolt_0_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_0_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_1_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_1_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_2_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_2_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_3_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_3_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_4_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_4_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_5_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_5_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_6_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_6_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_7_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_7_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_8_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_8_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_9_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_9_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_10_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_10_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "bolt_11_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "bolt_11_diameter": {
+      "source": "assumption",
+      "value": 5.5
+    },
+    "inlet_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "inlet_diameter": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "outlet_d0": {
+      "source": "assumption",
+      "value": 20.0
+    },
+    "outlet_diameter": {
+      "source": "assumption",
+      "value": 7.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "box_solid",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0",
+        "stock_d1",
+        "stock_d2"
+      ]
+    },
+    {
+      "id": "bolt_0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_0_d0"
+      ],
+      "diameter": "bolt_0_diameter",
+      "origin": [
+        6.5,
+        8.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "bolt_0"
+      ]
+    },
+    {
+      "id": "bolt_1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_1_d0"
+      ],
+      "diameter": "bolt_1_diameter",
+      "origin": [
+        6.5,
+        39.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_0",
+        "bolt_1"
+      ]
+    },
+    {
+      "id": "bolt_2",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_2_d0"
+      ],
+      "diameter": "bolt_2_diameter",
+      "origin": [
+        6.5,
+        71.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_2",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_1",
+        "bolt_2"
+      ]
+    },
+    {
+      "id": "bolt_3",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_3_d0"
+      ],
+      "diameter": "bolt_3_diameter",
+      "origin": [
+        6.5,
+        102.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_3",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_2",
+        "bolt_3"
+      ]
+    },
+    {
+      "id": "bolt_4",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_4_d0"
+      ],
+      "diameter": "bolt_4_diameter",
+      "origin": [
+        153.5,
+        8.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_4",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_3",
+        "bolt_4"
+      ]
+    },
+    {
+      "id": "bolt_5",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_5_d0"
+      ],
+      "diameter": "bolt_5_diameter",
+      "origin": [
+        153.5,
+        39.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_5",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_4",
+        "bolt_5"
+      ]
+    },
+    {
+      "id": "bolt_6",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_6_d0"
+      ],
+      "diameter": "bolt_6_diameter",
+      "origin": [
+        153.5,
+        71.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_6",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_5",
+        "bolt_6"
+      ]
+    },
+    {
+      "id": "bolt_7",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_7_d0"
+      ],
+      "diameter": "bolt_7_diameter",
+      "origin": [
+        153.5,
+        102.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_7",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_6",
+        "bolt_7"
+      ]
+    },
+    {
+      "id": "bolt_8",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_8_d0"
+      ],
+      "diameter": "bolt_8_diameter",
+      "origin": [
+        52.0,
+        8.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_8",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_7",
+        "bolt_8"
+      ]
+    },
+    {
+      "id": "bolt_9",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_9_d0"
+      ],
+      "diameter": "bolt_9_diameter",
+      "origin": [
+        52.0,
+        102.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_9",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_8",
+        "bolt_9"
+      ]
+    },
+    {
+      "id": "bolt_10",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_10_d0"
+      ],
+      "diameter": "bolt_10_diameter",
+      "origin": [
+        108.0,
+        8.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_10",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_9",
+        "bolt_10"
+      ]
+    },
+    {
+      "id": "bolt_11",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bolt_11_d0"
+      ],
+      "diameter": "bolt_11_diameter",
+      "origin": [
+        108.0,
+        102.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bolt_11",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_10",
+        "bolt_11"
+      ]
+    },
+    {
+      "id": "inlet",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "inlet_d0"
+      ],
+      "diameter": "inlet_diameter",
+      "origin": [
+        24.0,
+        85.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_inlet",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_bolt_11",
+        "inlet"
+      ]
+    },
+    {
+      "id": "outlet",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "outlet_d0"
+      ],
+      "diameter": "outlet_diameter",
+      "origin": [
+        24.0,
+        25.0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_outlet",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "drill_inlet",
+        "outlet"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

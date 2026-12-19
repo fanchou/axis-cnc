@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.21 · 精修前后三维几何验收</title>
+<style>
+:root{color-scheme:dark;--base:#0b1118;--edge:#293642;--paper:#121c25;--soft:#93a7b8;--ink:#eef5fa;--a:#62e6c4;--warn:#ffbe73}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1368px;margin:auto;padding:28px clamp(16px,4vw,54px) 52px}
+header,section,footer{padding:20px 0;border-top:1px solid var(--edge)}
+header,.head,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:10px 0 20px;border:0}header b{font:italic 800 25px Arial;letter-spacing:1px}header small{color:var(--a);letter-spacing:2px;font-weight:600}
+h1,h2,h3,p{margin:5px 0 10px}h1{font-size:clamp(26px,3vw,40px);line-height:1.25}h2{font-size:23px}h3{font-size:17px}
+p,footer{color:var(--soft);font-size:14px}strong,.ok{color:var(--a)}.hold{color:var(--warn)}
+.grid,.split{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}.split{grid-template-columns:1fr 1fr}
+.box,figure,.scroll{margin:0;border:1px solid var(--edge);border-radius:10px;background:var(--paper);overflow:hidden}
+.box{padding:13px 17px}.box b{display:block;font:600 24px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+figcaption{display:flex;justify-content:space-between;padding:9px 14px;color:#bed1dd;font-size:13px}
+img{display:block;width:100%;aspect-ratio:1.54;object-fit:cover}#part{aspect-ratio:960/660;object-fit:contain}
+button{border:1px solid #455869;border-radius:7px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;padding:7px 14px;cursor:pointer}
+summary{cursor:pointer;color:var(--warn);padding:7px 0}button:hover,button.active{border-color:var(--a);color:var(--a);background:#162f31}button:focus-visible,input:focus-visible{outline:2px solid var(--a)}
+input{flex:1;min-width:140px;accent-color:var(--a)}small{font-size:13px;color:var(--soft)}.num,table,output{font-family:Consolas,"Microsoft YaHei",monospace;font-variant-numeric:tabular-nums}
+#axis{margin:14px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}#axis b{font-size:18px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+td,th{padding:10px 13px;text-align:right;border-bottom:1px solid var(--edge)}td:first-child,th:first-child{text-align:left}th{color:#aac0cf;font-size:13px;font-weight:500}
+tr:last-child td{border:none}tr.picked{background:#183435}td button{border:none;padding:3px 6px;background:transparent;text-align:left}
+.filters{display:flex;flex-wrap:wrap;gap:7px}#notes{min-width:0;display:flex;flex-direction:column;justify-content:center}
+.frame{font:14px Consolas,monospace;color:#fff}.tiny{font-size:12px;word-break:break-all}#case{scroll-margin-top:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}#axis{grid-template-columns:repeat(3,1fr)}.split{grid-template-columns:1fr}.box{padding:10px}.box b{font-size:20px}#axis b{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+#case{align-items:start;margin-top:22px}#case figure{position:sticky;top:12px}#case .row{padding:0 12px 12px}
+#case .scroll{margin-bottom:12px}#case button{padding:4px 12px}#limits{overflow-wrap:anywhere}.frame{white-space:nowrap}
+#notes table{font-size:13px}#notes td,#notes th{padding:8px}#notes h3{font-size:19px}
+@media(max-width:900px){#case figure{position:static}.split{grid-template-columns:minmax(0,1fr)}}
+.ring{display:grid;grid-template-columns:80px minmax(50px,1fr) 145px;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--edge);font-size:13px}
+.ring i{display:block;min-height:6px;border-radius:2px;background:#718294;margin:3px 0}.ring i+i{background:var(--a)}
+.ring b{font-weight:400;text-align:right}.ring:first-child{color:var(--soft)}.zoneinfo{display:flex;flex-direction:column;gap:6px}
+#zones{margin-top:16px}#hero{aspect-ratio:960/660;object-fit:contain}.zoneinfo p{margin:8px 0}
+@media(max-width:600px){.ring{grid-template-columns:53px 1fr 119px;gap:5px;font-size:11px}}
+</style>
+</head>
+<body><main>
+<header><b>△ AXIS <small>5.21.0</small></b><span>加工仿真与几何验收　/　Windows x64</span></header>
+<section>
+<h1>扭叶叶轮 · 叶根与内侧精修</h1>
+<p>固定同一份 CAD、毛坯、装夹和验收限值，复算 5.20 与 5.21 的全部 584 个 XZ 剖面。下方按离主轴孔中心的半径统计余料。其余十个工程保留原工序并重新回放。</p>
+<div class="grid" id="totals"></div>
+<div class="split">
+<figure><img id="hero" alt="分流式叶轮去料后的仿真工件"><figcaption>5.21　·　仿真终态 <span class="hold">综合抽检未达标</span></figcaption></figure>
+<div class="zoneinfo">
+<div class="head"><h3>各半径区间的余料</h3><div><button id="allZ">全部</button> <button id="deckZ">盘底</button></div></div>
+<div id="zones" class="num"></div><p id="deckInfo"></p>
+</div></div>
+<h2>刀具和进给</h2>
+<p>沿用八个刀位。T5 平刀重算盘底轮廓，T8 改为直径 1.6 mm 球刀。沿 STEP 叶片曲面生成叶根与内侧刀位，根据球头与周围叶片的接触筛选通道。进给按分段去料体积降低，重算前后逐段核对运动端点。</p>
+<p id="feedInfo"></p><p id="clearance"></p>
+<details><summary>展开候选刀路对照</summary><p>按相同进给策略复算。表中缺料为 Z 向主网格结果。比较阶段仍需检查支撑、局部加密、轴向冲突与法向测点。</p>
+<div class="scroll"><table><thead><tr><th>方案</th><th>余料 mm³</th><th>缺料 mm³</th><th>STEP 超差 / 未解</th><th>模拟机时 min</th></tr></thead><tbody id="study"></tbody></table></div>
+<p id="decision"></p></details>
+</section>
+<section>
+<div class="head"><h2>逐件复测</h2><div class="filters" id="filters"></div></div>
+<p>点选工件查看精修前后终态。余料和缺料均按 Z 向主网格统计，单位为 mm³。机时为整段 NC 的模拟加工分钟数。</p>
+<div class="scroll"><table><thead><tr><th>零件</th><th>综合抽检</th><th>原余料</th><th>现余料</th><th>降幅</th><th>缺料变化</th><th>机时变化</th><th>STEP 超差 / 未解</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="split" id="case"><figure><img id="part" alt="仿真终态毛坯"><figcaption id="caption"></figcaption>
+<div class="row"><div><button id="old">5.20 原程序</button> <button id="now">5.21 复测</button></div><small id="picNote"></small></div></figure><div id="notes"></div></div>
+<p id="limits"></p>
+</section>
+<section>
+<div class="head"><h2>偏心球窝　·　R13 曲面</h2><span class="num" id="lines"></span></div>
+<p>Φ3 球头铣刀　/　前倾 5°　/　侧倾 3°　/　摆角上限 24°　/　平面理论残高目标 0.004 mm</p>
+<div class="split">
+<figure><img id="machine" alt="同一时刻的摇篮转台和主轴"><figcaption>加工舱 <span id="timeline" class="frame"></span></figcaption></figure>
+<figure><img id="contact" alt="同一时刻的球刀与余料"><figcaption>刀尖近景 <span class="frame" id="stock"></span></figcaption></figure>
+</div>
+<div class="row"><button id="play">逐帧回放</button><input id="seek" type="range" min="0" max="8" value="4" step="1" aria-label="选择机床与刀尖同步帧"><output id="index"></output></div>
+<div id="axis"></div>
+<p id="detail"></p>
+<p id="radial"></p>
+</section>
+<footer>
+<b>读数边界</b>
+<p>三维复核把主网格超差区间与 CAD 三角网格公差带逐段比对，不能覆盖加密检查，也不会更改判定。余料体积采用主网格 Z 射线结果，三个方向重叠，体积不可相加。侧向与局部加密沿指定方向测量，近切线时会放大间隙。未解点单列，无法用零偏差代替。综合抽检由软件当前阈值判定，独立 STEP 抽样另列。</p>
+<p>终态图片分别来自两个版本的 Windows 仿真引擎。固定程序回放与实机加工有差异。转轴动态读数来自插补模型。机床标定、伺服误差、刀具磨损、热变形和夹持刚度仍需实际测量。</p>
+<div class="tiny" id="build"></div>
+</footer>
+</main>
+<script id="dataset" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('dataset').textContent), rows=data.cases, g=data.gauge, frames=data.frames;
+const $=id=>document.getElementById(id), fmt=(x,n=0)=>Number(x).toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n});
+const box=(name,text,style='')=>'<div class="box"><small>'+name+'</small><b class="'+style+'">'+text+'</b></div>';
+const bowl=rows.find(r=>r.key==='bowl');
+const sum=k=>rows.reduce((n,r)=>n+r[k],0);
+const changed=rows.filter(r=>r.hash!==r.before.hash);
+const status=r=>r.ok?'达标':'待复核';
+const pct=r=>r.hash===r.before.hash?'—':fmt(-100*r.delta/r.before.left,2)+'%';
+const pair=(a,b,d)=>fmt(a,d)+' → '+fmt(b,d);
+const imp=rows.find(x=>x.key==='impeller'), z=data.zones, feed=data.feed;
+$('totals').innerHTML=box('主网格余料下降',pct(imp),'ok')+box('叶轮 STEP 余料超差点',pair(imp.before.step,imp.high,0),'hold')+box('估算峰值挠度 · μm',pair(feed.prior_um,feed.after_um,1),'ok')+box('综合抽检达标',rows.filter(r=>r.ok).length+' / '+rows.length);
+$('hero').src=imp.pic;
+function chart(field){
+ const a=z.before[field],b=z.after[field],max=Math.max(...a,...b);
+ $('allZ').className=field==='rings'?'active':'';
+ $('deckZ').className=field==='deck'?'active':'';
+ $('zones').innerHTML='<div class="ring"><span>半径 mm</span><span>灰色 5.20　<strong>绿色 5.21</strong></span><b>余料 mm³</b></div>'+a.map((value,i)=>'<div class="ring"><span>'+z.edges[i]+'–'+z.edges[i+1]+'</span><span><i style="width:'+100*value/max+'%"></i><i style="width:'+100*b[i]/max+'%"></i></span><b>'+pair(value,b[i],2)+'</b></div>').join('');
+ $('deckInfo').textContent=field==='deck'?'余料下端落在盘底平面 Z = −32 mm 的区间合计 '+pair(z.before.floor_mm3,z.after.floor_mm3,2)+' mm³。':'同一根射线上分离的余料段分别统计。主网格合计 '+pair(imp.before.left,imp.left,2)+' mm³。';
+}
+$('allZ').onclick=()=>chart('rings');$('deckZ').onclick=()=>chart('deck');chart('rings');
+$('feedInfo').textContent='共降低 '+fmt(feed.changed)+' 行进给，预计增加 '+fmt((feed.new_seconds-feed.old_seconds)/60,1)+' 分钟。主网格估算的最低调整进给为 '+fmt(feed.min_feed,3)+' mm/min。挠度采用均匀悬臂近似，细长刀的实际刚度、振动与排屑尚待验证。';
+$('clearance').textContent='对新增的 '+fmt(data.clearance.blocks)+' 个 T8 进给段，逐段检查两个端点与三个等分内点。共 '+fmt(data.clearance.samples)+' 个姿态，发现刀球侵入目标网格 '+data.clearance.intrusions+' 次。此项抽检不能代替连续碰撞检查或实物测量。';
+$('study').innerHTML=data.study.rows.map(r=>'<tr><td>'+r.label+'</td><td>'+fmt(r.left,3)+'</td><td>'+fmt(r.missing,6)+'</td><td>'+r.high+' / '+r.unresolved+'</td><td>'+fmt(r.minutes,1)+'</td></tr>').join('');
+$('decision').textContent=data.study.decision;
+$('lines').textContent='L'+g.run[2]+' – L'+g.run[3]+'　ΔA '+fmt(g.run[6],2)+'°　ΔC '+fmt(g.run[7],2)+'°';
+$('detail').textContent='联动进给共 '+fmt(bowl.joint)+' 段，其中 '+fmt(bowl.engaged)+' 段有去料，合计 '+fmt(bowl.volume,4)+' mm³。画面取自联动单段去料量最大的连续行程，按原始时刻同步采样，回放速度已放慢。';
+$('radial').textContent='侧向 X / Y 最大余量 '+bowl.sides.map(v=>fmt(v.max,4)).join(' / ')+' mm。把对应位置投到理论球面，沿法向复测为 '+g.radial_at_xy_peaks.map(v=>fmt(v,5)).join(' / ')+' mm。独立球面法向测点 '+fmt(g.points)+' 个，最大余量 '+fmt(g.left_mm,5)+' mm，未解 '+g.unresolved+' 个。';
+function pick(i){
+ const f=frames[i];
+ $('seek').value=i;
+ $('machine').src=f.machine;
+ $('contact').src=f.contact;
+ $('index').textContent=(i+1)+' / '+frames.length;
+ $('timeline').textContent=fmt(f.t,4)+' s · L'+f.line;
+ $('stock').textContent='ΔV '+fmt(f.removed-frames[0].removed,5)+' mm³';
+ $('axis').innerHTML=f.xyzac.map((v,k)=>box('XYZAC'[k]+(k<3?'　mm':'　°'),fmt(v,3),k>=3?'ok':'')).join('')+box('C 角速度　°/s',fmt(f.rates[4],2));
+}
+let timer=null;
+function stop(){clearInterval(timer);timer=null;$('play').textContent='逐帧回放'}
+$('seek').oninput=e=>{stop();pick(+e.target.value)};
+$('play').onclick=()=>{if(timer!==null){stop();return}pick(0);$('play').textContent='暂停';timer=setInterval(()=>{const i=+$('seek').value+1;pick(i);if(i===frames.length-1)stop()},420)};
+pick(4);
+function choose(key){
+ const r=rows.find(x=>x.key===key),b=r.before;
+ function switchPic(old){
+   $('part').src=old?b.pic:r.pic;
+   $('caption').innerHTML=r.name+'<span class="frame">'+fmt(old?b.segments:r.segments)+' 段</span>';
+   $('picNote').textContent='余料 '+fmt(old?b.left:r.left,5)+' mm³';
+   $('old').className=old?'active':'';
+   $('now').className=old?'':'active';
+ }
+ $('old').onclick=()=>switchPic(true);$('now').onclick=()=>switchPic(false);switchPic(false);
+ const cell=([n,h,d,p],i)=>'<tr><td>'+n+'</td><td>'+pair(b.rays[i][0],h,0)+'</td><td>'+pair(b.rays[i][1],d,0)+'</td><td>'+fmt(p,4)+'</td></tr>';
+ const review=(q,i)=>'<tr><td>'+'ZXY'[i]+'</td>'+['inside','outside','unresolved'].map(k=>'<td>'+q[k].map(x=>fmt(x)).join(' / ')+'</td>').join('')+'</tr>';
+ $('notes').innerHTML='<h3>'+r.name+'　<span class="'+(r.ok?'ok':'hold')+'">'+(r.ok?'综合抽检达标':'待复核')+'</span></h3><p>全局加密余料 '+pair(b.fine,r.fine,4)+' mm³。换刀 '+r.changes+' 次，联动进给 '+fmt(r.joint)+' 段，其中 '+fmt(r.engaged)+' 段有去料。</p>'+
+ '<div class="scroll"><table><thead><tr><th>检查位置</th><th>余料超差列</th><th>缺料超差列</th><th>现余量峰值 mm</th></tr></thead><tbody>'+r.grid.map(cell).join('')+'</tbody></table></div>'+
+ '<h3>主网格超差列的三维复核</h3><small>每格依次为余料列 / 缺料列，单位为列</small>'+
+ '<div class="scroll"><table><thead><tr><th>方向</th><th>带内</th><th>超出公差带</th><th>待确认</th></tr></thead><tbody>'+r.band.map(review).join('')+'</tbody></table></div>'+
+ '<p>独立 STEP 法向抽检 '+fmt(r.points)+' 点，余料超差 '+r.high+' 点，缺料超差 '+r.deep+' 点，未解 '+r.unknown+' 点。</p>';
+ if(r.failures.length){
+   const mm=x=>x==null?'未解':fmt(x,5);
+   const point=([i,face,x,y,z,nx,ny,nz,prev,now])=>'<tr><td>'+i+' / '+face+'</td><td>'+[x,y,z].map(x=>fmt(x,3)).join('　')+'</td><td>'+mm(prev)+' → '+mm(now)+'</td></tr>';
+   $('notes').innerHTML+='<details><summary>定位 STEP 超差及未解点 · '+r.failures.length+' 个</summary><div class="scroll"><table><thead><tr><th>点号 / 面号</th><th>工件 X　Y　Z mm</th><th>法向偏差 mm</th></tr></thead><tbody>'+r.failures.map(point).join('')+'</tbody></table></div></details>';
+ }
+ $('limits').textContent='该件余料限值 '+fmt(r.tol[0],3)+' mm，缺料限值 '+fmt(r.tol[1],3)+' mm。侧向局部加密跟随各自的极值位置，抽检区域可随刀路改变。'+(r.hash===b.hash?'原程序复测。':'主网格余料降幅 '+pct(r)+'。');
+ document.querySelectorAll('#list tr').forEach(x=>x.classList.toggle('picked',x.dataset.key===key));
+}
+const filters=[['全部',r=>true],['本次精修',r=>r.hash!==r.before.hash],['已达标',r=>r.ok],['待复核',r=>!r.ok]];
+function table(filter=0){
+ const view=rows.filter(filters[filter][1]);
+ $('list').innerHTML=view.map(r=>'<tr data-key="'+r.key+'"><td><button data-open="'+r.key+'">'+r.name+'</button></td><td class="'+(r.ok?'ok':'hold')+'">'+status(r)+'</td><td>'+fmt(r.before.left,4)+'</td><td>'+fmt(r.left,4)+'</td><td>'+pct(r)+'</td><td>'+pair(r.before.missing,r.missing,5)+'</td><td>'+pair(r.before.time/60,r.total/60,1)+'</td><td>'+(r.high+r.deep)+' / '+r.unknown+'</td></tr>').join('');
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{choose(b.dataset.open);$('case').scrollIntoView({block:'nearest'})});
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',Number(b.dataset.filter)===filter));
+ choose(view[0].key);
+}
+$('filters').innerHTML=filters.map(([s,fn],k)=>'<button data-filter="'+k+'">'+s+' '+rows.filter(fn).length+'</button>').join('');
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>table(+b.dataset.filter));
+$('build').textContent='引擎 SHA-256　'+data.engine;
+table();
+</script>
+</body>
+</html>

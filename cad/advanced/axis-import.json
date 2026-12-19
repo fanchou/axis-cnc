@@ -1,0 +1,92 @@
+{
+  "impeller": {
+    "reference_loaded": true,
+    "stock_mm": [
+      146.0,
+      146.0,
+      39.0
+    ],
+    "round": true,
+    "pitch_mm": 0.25,
+    "stl_size_mm": [
+      144.0,
+      143.98504638671875,
+      39.0
+    ]
+  },
+  "gear": {
+    "reference_loaded": true,
+    "stock_mm": [
+      146.0,
+      146.0,
+      26.0
+    ],
+    "round": true,
+    "pitch_mm": 0.25,
+    "stl_size_mm": [
+      143.99655151367188,
+      143.630859375,
+      26.0
+    ]
+  },
+  "yoke": {
+    "reference_loaded": true,
+    "stock_mm": [
+      142.0,
+      96.0,
+      79.0
+    ],
+    "round": false,
+    "pitch_mm": 0.25,
+    "stl_size_mm": [
+      142.0,
+      96.0,
+      78.99263000488281
+    ]
+  },
+  "plate": {
+    "reference_loaded": true,
+    "stock_mm": [
+      160.0,
+      110.0,
+      18.0
+    ],
+    "round": false,
+    "pitch_mm": 0.25,
+    "stl_size_mm": [
+      160.0,
+      110.0,
+      18.0
+    ]
+  },
+  "barrel": {
+    "reference_loaded": true,
+    "stock_mm": [
+      122.0,
+      122.0,
+      73.0
+    ],
+    "round": true,
+    "pitch_mm": 0.25,
+    "stl_size_mm": [
+      119.99252319335938,
+      119.99626159667969,
+      73.0
+    ]
+  },
+  "rocker": {
+    "reference_loaded": true,
+    "stock_mm": [
+      159.0,
+      108.0,
+      28.0
+    ],
+    "round": false,
+    "pitch_mm": 0.25,
+    "stl_size_mm": [
+      158.995361328125,
+      107.9984359741211,
+      28.0
+    ]
+  }
+}

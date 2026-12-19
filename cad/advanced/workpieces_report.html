@@ -1,0 +1,150 @@
+<!doctype html><html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.4 · 六件零件加工复核</title>
+<style>
+:root{color-scheme:dark;--fg:#edf2f6;--sub:#a5b6c4;--line:#344150;--accent:#ff946c}
+*{box-sizing:border-box}body{background:#10141a;color:var(--fg);margin:0;font:15px/1.6 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1250px;margin:auto;padding:25px 26px 46px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+h1,h2,h3,p,figure{margin:0}h1{font-size:26px}h2{font-size:21px}h3{font-size:16px}p,small{color:var(--sub)}small{font-size:13px}
+section{margin-top:22px}strong{color:var(--accent)}.muted{font-size:13px;color:var(--sub)}
+header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:13px}
+button{font:inherit;color:inherit;cursor:pointer;background:#1c242d;border:1px solid var(--line);border-radius:6px;padding:6px 13px}button:hover,button:focus-visible{border-color:var(--accent)}
+button[aria-pressed=true]{background:#ff996d;color:#241810;border-color:#ff996d;font-weight:bold}
+nav{justify-content:flex-start;margin:16px 0 10px}nav small{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.tile{padding:0;overflow:hidden;background:#19212b;display:block;text-align:left;width:100%}
+.tile[aria-current=true]{border-color:var(--accent)}
+.tile img{width:100%;display:block;aspect-ratio:960/660}
+.copy{padding:10px 14px 12px}.copy b{font-size:15px}.copy span{font:600 17px Consolas,monospace}
+.copy p{font-size:13px;line-height:1.55;min-height:41px;margin-top:4px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.panel{background:#18202a;border:1px solid var(--line);padding:17px;border-radius:8px;min-width:0}
+.box{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;font-size:13px;white-space:nowrap}
+td,th{padding:8px 10px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left;padding-left:0}th{font-weight:500;color:var(--sub)}
+td:last-child,th:last-child{padding-right:0}tr:last-child td{border-bottom:none}
+#map{width:100%;max-height:420px;object-fit:contain;display:block;margin:auto}
+#details{border-top:1px solid var(--line);padding-top:19px;scroll-margin:12px}
+.caption{font-size:13px;margin:8px 0 0;color:var(--sub)}
+.bar{height:7px;border-radius:5px;background:linear-gradient(90deg,#233443,#ffb458,#e9533a);margin:8px 0}
+#depth{display:block;font-family:Consolas,'Microsoft YaHei UI',monospace;margin-top:6px;line-height:1.7;color:#f6c480;font-size:13px}
+.mid{margin-top:13px}.top{margin-bottom:10px}
+@media(max-width:970px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panels{grid-template-columns:1fr}}
+@media(max-width:610px){.grid{grid-template-columns:1fr}main{padding:16px 13px}h1{font-size:20px}nav button{font-size:13px;padding:5px 8px}nav small{margin-left:0}.panel{padding:12px}}
+</style>
+<main>
+<header><h1>AXIS 5.4　六件零件加工复核</h1><small id="time"></small></header>
+<h2>CAD → CAM → 实际去料 → 三维验收</h2>
+<p>六个程序均执行到结束，无报警。图中默认显示停刀时的仿真余料。百分比表示已去除的目标材料占比，按三维采样估算。</p>
+<nav id="views"><button>停刀结果</button><button>设计目标</button><button>程序过半</button><button>初始毛坯</button><small>选择零件查看截面与测点</small></nav>
+<div class="grid" id="gallery"></div>
+<section id="details">
+<div class="row top"><h2 id="name"></h2><small id="info"></small></div>
+<div class="panels">
+<div class="panel">
+<h3>沿 Z 方向多余的材料厚度</h3>
+<p class="caption">移动指针或点击取点。颜色包含侧孔、背面和叶片下方残留的材料。</p>
+<div id="mapbox"><canvas id="map"></canvas></div>
+<div class="bar"></div><div class="row"><small>0 mm</small><small id="height"></small></div>
+<output id="depth">正在加载厚度数据</output>
+</div>
+<div class="panel">
+<h3>同一位置的材料厚度 <small>mm</small></h3>
+<div class="box"><table><thead><tr><th>特征</th><th>设计</th><th>实际</th><th>多余</th></tr></thead><tbody id="probes"></tbody></table></div>
+<p class="caption" id="remark"></p>
+<h3 class="mid">去料进度 <small>按程序时间采样</small></h3>
+<div class="box"><table><thead><tr><th>进度</th><th>当前行</th><th>运动段</th><th>累计去除 cm³</th></tr></thead><tbody id="frames"></tbody></table></div>
+</div></div>
+</section>
+<section class="panel">
+<h2>全深度复算</h2>
+<div class="box"><table><thead><tr><th>零件</th><th>5.2 覆盖率</th><th>5.4 覆盖率</th><th>实去 cm³</th><th>多余 cm³</th><th>网格 mm</th><th>余量超差列</th><th>缺料超差列</th><th>加密 mm</th><th>余量超差列</th><th>缺料超差列</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="caption">同列全部区间累计余量超过 0.05 mm、缺料超过 0.02 mm 时计为超差。竖壁附近的小幅径向误差可能对应很大的单列厚度差。网格越细，采样点越多。各项体积按默认网格计算，回读同一工程后复算一致。</p>
+</section>
+<section class="panel" hidden id="rail"><h2>漏铣对照　·　164 mm 双面导轨</h2>
+<p>两次加工使用相同的 STEP，俯视时都通过上表面检查。下图是实际去料后的底面。左侧完成双面刀路，右侧省略背面刀路。</p>
+<div class="panels" id="pair"></div><p class="caption">理论漏铣体积为 164 × 12 × 3 + 18 × (64 − 12) × 2 = 7,776 mm³。纵横槽的重叠部分只计一次。两档采样间距分别为 0.25 mm 和 0.125 mm。</p></section>
+<section class="panel"><h2>冷板网格敏感性</h2>
+<div class="box"><table><thead><tr><th>设定间距 mm</th><th>采样点</th><th>顶面欠切点</th><th>顶面过切点</th><th>最大 Z 向过切 mm</th><th>实体余量超差列</th><th>实体缺料超差列</th></tr></thead><tbody id="plate"></tbody></table></div>
+<p class="caption">重新导入相同的圆角毛坯、目标 STL 和四刀程序。顶面高度与射线交点采用不同的三角面边界处理，密封槽直边等位置会出现不同计数。异常点全部保留。</p>
+</section>
+<section><h3>方法与边界</h3>
+<p class="caption">使用当前 Windows 发布版的 cnc_engine.dll 读取六个内置工程。逐件比对内嵌目标 STL 和 CAD 导出文件，按 0%、25%、50%、75%、100% 重放，另将工程重新加载并从头校验。每件停刀余料以 STL 导出，沿 XY 网格逐列与三维设计实体的材料区间比较。上表面超差统计由 AXIS 单独给出。</p>
+<p class="caption">去料占比 = 已正确去除的材料体积 ÷（已正确去除的材料体积 + 仍需去除的材料体积）。体积和厚度受离散网格限制，内置分层 CAM 使用平底刀加工正面，四件增加绕 X 翻面的背面工序。仿真采用理想粘接底板，冷板另用平行垫铁和夹爪。百分比接近 100% 也不能证明公差合格。这里是离线仿真结果，未进行实机试切。</p>
+<p class="caption" id="fingerprint" style="overflow-wrap:anywhere"></p></section>
+</main>
+<script>
+const data=__REPORT__;
+const $=s=>document.getElementById(s);
+const figs=['result','target','half','blank'],parts=data.parts;
+const num=n=>Number(n).toLocaleString('zh-CN');
+const tr=arr=>'<tr>'+arr.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const pct=p=>p.correct_pct>99.995?'≈100%':p.correct_pct.toFixed(2)+'%';
+$('time').textContent=data.meta.ran.replace('T',' ').slice(0,19)+' · 本机发布版';
+$('fingerprint').textContent='引擎 SHA-256　'+data.meta.sha256;
+$('results').innerHTML=parts.map(p=>tr([p.title,p.before==null?"—":p.before.toFixed(2)+"%",pct(p),(p.verify.removed/1e3).toFixed(3),(p.volume_check.residual_mm3/1e3).toFixed(3),p.setup.pitch,num(p.verify.solid.high),num(p.verify.solid.deep),p.finer.fine,num(p.finer.solid.high),num(p.finer.solid.deep)])).join('');
+$('plate').innerHTML=data.study.map(p=>tr([p.pitch,num(p.profile.points),p.profile.high,num(p.profile.deep),Math.abs(p.deviation[0]).toFixed(3),num(p.solid.high),num(p.solid.deep)])).join('');
+if (data.rail) {
+ $('rail').hidden=false;
+ for (const [k,title] of [['both','完整双面'],['no_back','漏铣背面']]) {
+  const r=data.rail[k],q=document.createElement('div');
+  q.innerHTML='<h3>'+title+'　·　'+(r.solid.passed?'当前网格通过':'未通过')+'</h3><img width="100%" alt="导轨实料底视" src="data:image/png;base64,'+r.bottom+'"><p>余量 '+num(r.solid.residual_mm3)+' mm³　·　加密复算余量 '+num(r.fine.residual_mm3)+' mm³</p>';
+  $('pair').appendChild(q);
+ }
+}
+let active=0,version=0;
+parts.forEach((p,i)=>{
+ let card=document.createElement('button');
+ card.className='tile';
+ const stock=p.verify.material;
+ const meta=stock ? '<p>'+stock.name+'　·　'+p.verify.support.fixture+'　·　余料约 '+stock.remaining_g.toFixed(1)+' g</p>':'';
+ card.innerHTML='<img alt="'+p.title+'"><div class="copy"><div class="row"><b>'+p.title+'</b><span>'+pct(p)+'</span></div>'+meta+'<p>'+p.note+'</p></div>';
+ card.onclick=()=>{details(i);$('details').scrollIntoView({behavior:'smooth',block:'start'})};
+ $('gallery').appendChild(card);
+});
+function view(idx){
+ [...$('views').querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-pressed',i===idx));
+ [...$('gallery').children].forEach((card,i)=>card.firstChild.src='data:image/png;base64,'+parts[i].images[figs[idx]]);
+}
+async function details(i){
+ active=i;
+ const p=parts[i],rev=++version;
+ [...$('gallery').children].forEach((card,k)=>card.setAttribute('aria-current',k===i));
+ $('name').textContent=p.title;
+ $('info').textContent=p.operation+'　·　'+num(p.segments)+' 段　·　'+p.duration.toFixed(1)+' 秒'+(p.peak_kw!=null?'　·　估算峰值 '+p.peak_kw.toFixed(3)+' kW / '+p.peak_nm.toFixed(3)+' N·m':'');
+ const thickness=spans=>spans.reduce((s,[a,b])=>s+b-a,0).toFixed(3);
+ $('probes').innerHTML=p.probes.map(v=>tr([v.title,thickness(v.model_z),thickness(v.actual_z),v.extra_wall.toFixed(3)])).join('');
+ $('frames').innerHTML=p.frames.map((v,k)=>tr([25*k+'%',v.line,num(v.segment),(v.removed_mm3/1e3).toFixed(3)])).join('');
+ $('remark').textContent=p.explain;
+ $('height').textContent=p.setup.height+' mm';
+ const cv=$('map'),ctx=cv.getContext('2d');
+ const w=cv.width=p.cols,h=cv.height=p.rows;
+ cv.style.width='min(100%, '+420*w/h+'px)';
+ cv.onpointermove=cv.onpointerdown=null;
+ try{
+ const zipped=Uint8Array.from(atob(p.layers),x=>x.charCodeAt(0));
+ const src=new Blob([zipped]).stream().pipeThrough(new DecompressionStream('deflate'));
+ const grid=new Uint16Array(await new Response(src).arrayBuffer());
+ if(rev!==version)return;
+ if(grid.length!==w*h*4)throw Error('map size');
+ const img=ctx.createImageData(w,h),pixel=img.data;
+ for(let n=0;n<grid.length;n+=4){
+    const t=Math.min(1,grid[n+2]/(100*p.setup.height));
+    const empty=grid[n]===0&&grid[n+1]===0;
+    pixel[n]=empty?18:35+Math.min(1,2*t)*220-Math.max(0,2*t-1)*22;
+    pixel[n+1]=empty?24:52+Math.min(1,2*t)*128-Math.max(0,2*t-1)*97;
+    pixel[n+2]=empty?31:67+Math.min(1,2*t)*21-Math.max(0,2*t-1)*30;
+    pixel[n+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ $('depth').textContent='设计厚度、实际厚度和余料均以 mm 显示';
+ cv.onpointermove=cv.onpointerdown=e=>{
+    const b=cv.getBoundingClientRect(),x=Math.min(w-1,Math.max(0,Math.floor((e.clientX-b.left)*w/b.width))),y=Math.min(h-1,Math.max(0,Math.floor((e.clientY-b.top)*h/b.height)));
+    const n=(y*w+x)*4;
+    $('depth').textContent='X '+((x+.5-w/2)*p.setup.width/w).toFixed(2)+'　Y '+((h/2-y-.5)*p.setup.depth/h).toFixed(2)+'　设计 '+(grid[n]/100).toFixed(2)+'　实际 '+(grid[n+1]/100).toFixed(2)+'　多余 '+(grid[n+2]/100).toFixed(2);
+ };
+ }catch(e){$('depth').textContent='浏览器无法解压网格。请用新版 Edge 或 Chrome 打开。'}
+}
+[...$('views').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>view(i));
+view(0);details(1);
+</script></html>

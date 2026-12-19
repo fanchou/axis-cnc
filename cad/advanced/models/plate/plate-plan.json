@@ -1,0 +1,87 @@
+{
+  "setup": {
+    "accel": 650.0,
+    "bonded": false,
+    "density": 2.700000047683716,
+    "depth": 110.0,
+    "drive": {
+      "a_deg_s": 90.0,
+      "c_deg_s": 90.0,
+      "change_seconds": 3.0,
+      "full_tilt": false,
+      "power_kw": 7.5,
+      "rpm_per_second": 4800.0,
+      "torque_nm": 18.0
+    },
+    "height": 18.0,
+    "jaw": 4.0,
+    "kc": 750.0,
+    "material": "aluminum",
+    "parallels": true,
+    "pitch": 0.125,
+    "precise_arcs": true,
+    "rapid": 9000.0,
+    "round": false,
+    "tolerance": {
+      "left_mm": 0.05000000074505806,
+      "over_mm": 0.019999999552965164,
+      "rough_stock_mm": 0.15000000596046448
+    },
+    "tools": [
+      {
+        "angle": 118.0,
+        "ball": false,
+        "corner": 0.0,
+        "diameter": 5.5,
+        "flute": 26.0,
+        "holder": 24.0,
+        "id": 1,
+        "length": 44.0,
+        "profile": "drill",
+        "teeth": 2,
+        "tip": 0.0
+      },
+      {
+        "angle": 118.0,
+        "ball": false,
+        "corner": 0.0,
+        "diameter": 7.0,
+        "flute": 26.0,
+        "holder": 24.0,
+        "id": 2,
+        "length": 44.0,
+        "profile": "drill",
+        "teeth": 2,
+        "tip": 0.0
+      },
+      {
+        "angle": 0.0,
+        "ball": false,
+        "corner": 0.0,
+        "diameter": 8.0,
+        "flute": 22.0,
+        "holder": 24.0,
+        "id": 3,
+        "length": 38.0,
+        "profile": "standard",
+        "teeth": 3,
+        "tip": 0.0
+      },
+      {
+        "angle": 0.0,
+        "ball": false,
+        "corner": 0.0,
+        "diameter": 3.0,
+        "flute": 10.0,
+        "holder": 24.0,
+        "id": 4,
+        "length": 30.0,
+        "profile": "standard",
+        "teeth": 2,
+        "tip": 0.0
+      }
+    ],
+    "width": 160.0
+  },
+  "code": "(蛇形流道冷板 v1 · 预制 R8 板坯 · 仅供 AXIS 离线仿真)\nG21 G17 G90 G94\n(T1 · Ø5.5 钻头 · 十二个安装孔)\nT1 M6\nS4200 M3\nM8\nG99 G83 X-73.5 Y-47 Z-20.0 R2 Q3 F165\nX-73.5 Y-16\nX-73.5 Y16\nX-73.5 Y47\nX73.5 Y-47\nX73.5 Y-16\nX73.5 Y16\nX73.5 Y47\nX-28 Y-47\nX-28 Y47\nX28 Y-47\nX28 Y47\nG80\nG0 Z5\nG0 Z25\nM9\nM5\n(T2 · Ø7 钻头 · 进出口)\nT2 M6\nS3700 M3\nM8\nG99 G83 X-56 Y-30 Z-20.5 R2 Q3 F165\nX-56 Y30\nG80\nG0 Z5\nG0 Z25\nM9\nM5\n(T3 · Ø8 中心切削平底刀 · 安装沉孔)\nT3 M6\nS6700 M3\nM8\nG0 X-73.5 Y-47\nG0 Z2\nG1 Z-2.5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG1 Z-5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG0 Z5\nG0 X-73.5 Y-16\nG0 Z2\nG1 Z-2.5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG1 Z-5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG0 Z5\nG0 X-73.5 Y16\nG0 Z2\nG1 Z-2.5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG1 Z-5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG0 Z5\nG0 X-73.5 Y47\nG0 Z2\nG1 Z-2.5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG1 Z-5 F100\nG1 X-72.7 F220\nG3 I-0.8 J0 F320\nG1 X-73.5\nG0 Z5\nG0 X73.5 Y-47\nG0 Z2\nG1 Z-2.5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG1 Z-5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG0 Z5\nG0 X73.5 Y-16\nG0 Z2\nG1 Z-2.5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG1 Z-5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG0 Z5\nG0 X73.5 Y16\nG0 Z2\nG1 Z-2.5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG1 Z-5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG0 Z5\nG0 X73.5 Y47\nG0 Z2\nG1 Z-2.5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG1 Z-5 F100\nG1 X74.3 F220\nG3 I-0.8 J0 F320\nG1 X73.5\nG0 Z5\nG0 X-28 Y-47\nG0 Z2\nG1 Z-2.5 F100\nG1 X-27.2 F220\nG3 I-0.8 J0 F320\nG1 X-28\nG1 Z-5 F100\nG1 X-27.2 F220\nG3 I-0.8 J0 F320\nG1 X-28\nG0 Z5\nG0 X-28 Y47\nG0 Z2\nG1 Z-2.5 F100\nG1 X-27.2 F220\nG3 I-0.8 J0 F320\nG1 X-28\nG1 Z-5 F100\nG1 X-27.2 F220\nG3 I-0.8 J0 F320\nG1 X-28\nG0 Z5\nG0 X28 Y-47\nG0 Z2\nG1 Z-2.5 F100\nG1 X28.8 F220\nG3 I-0.8 J0 F320\nG1 X28\nG1 Z-5 F100\nG1 X28.8 F220\nG3 I-0.8 J0 F320\nG1 X28\nG0 Z5\nG0 X28 Y47\nG0 Z2\nG1 Z-2.5 F100\nG1 X28.8 F220\nG3 I-0.8 J0 F320\nG1 X28\nG1 Z-5 F100\nG1 X28.8 F220\nG3 I-0.8 J0 F320\nG1 X28\nG0 Z5\n(进出口集液沉腔)\nG0 X-56 Y-30\nG0 Z2\nG1 Z-2.5 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG1 Z-5 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG1 Z-7.5 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG1 Z-10 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG0 Z5\nG0 X-56 Y30\nG0 Z2\nG1 Z-2.5 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG1 Z-5 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG1 Z-7.5 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG1 Z-10 F100\nG1 X-54.4 F220\nG3 I-1.6 J0 F320\nG1 X-56\nG0 Z5\n(三层蛇形槽 · 中心线回弯 R6)\nG0 X-56 Y-30\nG0 Z2\nG1 Z-3 F130\nG1 X52 F480\nG3 X52 Y-18 I0 J6 F350\nG1 X-52 F480\nG2 X-52 Y-6 I0 J6 F350\nG1 X52 F480\nG3 X52 Y6 I0 J6 F350\nG1 X-52 F480\nG2 X-52 Y18 I0 J6 F350\nG1 X52 F480\nG3 X52 Y30 I0 J6 F350\nG1 X-56 F480\nG0 Z5\nG0 X-56 Y-30\nG0 Z2\nG1 Z-6 F130\nG1 X52 F480\nG3 X52 Y-18 I0 J6 F350\nG1 X-52 F480\nG2 X-52 Y-6 I0 J6 F350\nG1 X52 F480\nG3 X52 Y6 I0 J6 F350\nG1 X-52 F480\nG2 X-52 Y18 I0 J6 F350\nG1 X52 F480\nG3 X52 Y30 I0 J6 F350\nG1 X-56 F480\nG0 Z5\nG0 X-56 Y-30\nG0 Z2\nG1 Z-9 F130\nG1 X52 F480\nG3 X52 Y-18 I0 J6 F350\nG1 X-52 F480\nG2 X-52 Y-6 I0 J6 F350\nG1 X52 F480\nG3 X52 Y6 I0 J6 F350\nG1 X-52 F480\nG2 X-52 Y18 I0 J6 F350\nG1 X52 F480\nG3 X52 Y30 I0 J6 F350\nG1 X-56 F480\nG0 Z5\nG0 Z25\nM9\nM5\n(T4 · Ø3 中心切削平底刀 · 密封圈槽)\nT4 M6\nS10800 M3\nM8\nG0 X-56.5 Y-39\nG0 Z2\nG1 Z-0.9 F55\nG1 X56.5 F355\nG3 X65.5 Y-30 I0 J9\nG1 Y30\nG3 X56.5 Y39 I-9 J0\nG1 X-56.5\nG3 X-65.5 Y30 I0 J-9\nG1 Y-30\nG3 X-56.5 Y-39 I9 J0\nG1 Z-1.8 F55\nG1 X56.5 F355\nG3 X65.5 Y-30 I0 J9\nG1 Y30\nG3 X56.5 Y39 I-9 J0\nG1 X-56.5\nG3 X-65.5 Y30 I0 J-9\nG1 Y-30\nG3 X-56.5 Y-39 I9 J0\nG0 Z25\nM9\nM5\nM30\n"
+}

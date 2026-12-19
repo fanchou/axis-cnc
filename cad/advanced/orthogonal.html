@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIS 5.8 · 连续五轴与三向复核</title>
+<style>/*CSS*/
+.axes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.chart{height:195px;display:flex;align-items:center;justify-content:center;margin:12px 0;background:#0d1115}
+canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.red{color:#ff7771}.legend{gap:18px}.caption{padding:12px 18px 16px}
+.control img{width:100%;display:block}.control{padding:0}
+@media(max-width:880px){.axes{grid-template-columns:1fr}.chart{height:240px}}
+</style>
+<main>
+<header><div class="brand"><span class="mark">◩</span>AXIS <small>5.8</small></div><span class="tag">离线加工复核　 /　 WINDOWS X64　 /　 MM</span></header>
+<div class="head"><div><h1>连续五轴与三向复核</h1><div id="intro" class="legend"></div></div><div id="stats" class="stats"></div></div>
+<nav class="tabs" id="tabs" aria-label="选择零件"></nav>
+<div class="grid">
+<div class="box viewer">
+<div id="mode" class="toolbar" aria-label="对照方式"></div>
+<div class="stage" id="stage">
+<img id="right" alt="新版去料"><img id="left" alt="对照图"><div id="line"></div>
+<div id="labelA" class="badge"></div><div id="labelB" class="badge"></div>
+<input id="slider" aria-label="拖动对照分界线" type="range" value="46" min="0" max="100">
+</div>
+<div id="hint"></div>
+</div>
+<aside class="box" id="info" aria-live="polite"></aside>
+</div>
+<section><div class="split"><h2>三向偏差分布</h2><div class="legend"><span><i class="dot" style="background:#71e1bf"></i>达标</span><span><i class="dot" style="background:#ffc27b"></i>余量超差</span><span><i class="dot" style="background:#ff7771"></i>缺料超差</span></div></div>
+<p id="explain"></p><div class="axes" id="axes"></div>
+<p>三个方向分别从毛坯重放刀具扫掠。色块汇总区域内的列，缺料超差优先显示。掠过斜面时，轴向偏差可能远大于曲面法向偏差。各投影的体积不能相加。画面与 STL 使用 Z 向材料区间。</p>
+<div id="local" class="box caption" hidden></div></section>
+<section><h2>七件加工记录</h2><p>点击零件名查看对照。残料单位为 mm³，Z 和加密 Z 各独立回放一次。STEP 法向取点来自原设计曲面，未判定点单列。</p>
+<div class="box scroll"><table><thead><tr><th>零件</th><th>5.7 残料</th><th>5.8 残料</th><th>加密 Z</th><th>X 向</th><th>Y 向</th><th>STEP 余量 / 缺料超差</th><th>未判定</th><th>网格超差方向</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section><div class="split"><h2>球面凹模　/　同一 STEP 的两种刀路</h2><span class="good" id="dieResult"></span></div>
+<p>毛坯 48 × 36 × 16 mm，球面半径 22 mm。用 Ø6 平底刀分层开粗，第二份工程追加 Ø4 球刀，行距 0.32 mm，最大倾角 22°。两份工程均已重新载入并从毛坯加工。</p>
+<div id="controls" class="controls"></div><p id="dieNote"></p></section>
+<footer id="footer"></footer></main>
+<script>
+const data=/*DATA*/;
+const byId=id=>document.getElementById(id);
+const fmt=(n,d=2)=>n.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const items=Object.entries(data.cases);
+const views=['新旧去料','设计与去料','网格与曲面','仅看去料'];
+const titles=['5.7 去料','5.8 去料','CAD 设计','原始网格'];
+const dirs=['z','x','y'];
+const failures=c=>['z','fine','x','y'].filter(k=>!c[k].passed).map(k=>k==='fine'?'加密 Z':k.toUpperCase());
+const pass=c=>!failures(c).length;
+const reduction=(a,b)=>fmt((1-b.residual_mm3/a.residual_mm3)*100)+'%';
+let selected=items[0][0],mode=0;
+const detail=(name,value,cls='')=>'<div class="split detail"><span>'+name+'</span><span class="mono '+cls+'">'+value+'</span></div>';
+const stat=(name,value,cls='')=>'<div>'+name+'<strong class="'+cls+'">'+value+'</strong></div>';
+const imp=data.cases.impeller,die=data.die;
+byId('stats').innerHTML=stat('叶轮残料减少',reduction(imp.prior,imp.z),'good')+stat('凹模残料减少',reduction(die.rough.base,die.ball.base),'good')+stat('三向及加密网格达标',items.filter(([,c])=>pass(c)).length+' / '+items.length,'warn');
+byId('intro').textContent='对照实际去料、CAD 目标和原始材料网格，拖动竖线查看细节';
+function maps(c){
+  byId('local').hidden=!c.local;
+  if(c.local){
+    const both=['x','y'];
+    byId('local').innerHTML='<h3>黄铜玫瑰　/　侧向缺料报警区的 STEP 法向复核</h3>'+
+      '<p>对每个红色色块内的所有采样列求原始花瓣曲面交点。在每个交点上沿曲面法向重新计算刀具扫掠，另列未与曲面相交的列。仅覆盖这些离散位置，保留原侧向判定。</p>'+
+      '<div class="controls">'+both.map(k=>{
+        const d=c.local[k];
+        return '<div><h3>'+k.toUpperCase()+' 向报警区</h3>'+
+          detail('报警色块 / 区内列数',d.tiles+' / '+d.columns)+
+          detail('无 STEP 交点的列',d.no_intersection)+
+          detail('法向已测 / 未判定',d.measured+' / '+d.unresolved)+
+          detail('最大法向余量 / 缺料 mm',fmt(d.max_left_mm,5)+' / '+fmt(d.max_over_mm,5))+
+          detail('法向超差点 · 余量 / 缺料',d.high+' / '+d.deep,d.high||d.deep?'warn':'good')+'</div>';
+      }).join('')+'</div>';
+  }
+  byId('explain').textContent=c.name+'　·　侧向复算耗时 '+fmt(c.ms/1000,2)+' s　·　每个方向按各自投影计算余量与缺料。';
+  byId('axes').innerHTML=dirs.map(k=>{
+    const u=c[k];
+    return '<div class="box caption"><div class="split"><h3>'+k.toUpperCase()+' 向　/　'+(u.projection||'XY')+'</h3><span class="'+(u.passed?'good':'warn')+'">'+(u.passed?'网格达标':'需复核')+'</span></div><div class="chart"><canvas id="map-'+k+'" aria-label="'+k.toUpperCase()+' 向偏差图"></canvas></div>'+
+      detail('残料 / 缺料 mm³',fmt(u.residual_mm3,3)+' / '+fmt(u.missing_mm3,3))+
+      detail('余量超差列',fmt(u.high,0),u.high?'warn':'')+
+      detail('缺料超差列',fmt(u.deep,0),u.deep?'red':'')+
+      detail('最大轴向余量 / 缺料 mm',fmt(u.max_left,3)+' / '+fmt(u.max_over,3))+'</div>';
+  }).join('');
+  for(const k of dirs){
+    const m=c.maps[k], canvas=byId('map-'+k), bytes=atob(m.values);
+    canvas.width=m.width;canvas.height=m.height;
+    const ctx=canvas.getContext('2d'), img=ctx.createImageData(m.width,m.height);
+    if(bytes.length!==m.width*m.height)throw Error('偏差图尺寸不符');
+    for(let i=0;i<bytes.length;i++){
+      const p=bytes.charCodeAt(i),rgb=p&8?[255,119,113]:p&4?[255,194,123]:p&2?[113,225,191]:p?[53,67,76]:[13,17,21];
+      img.data.set([...rgb,255],i*4);
+    }
+    ctx.putImageData(img,0,0);
+  }
+}
+const buttons=(id,labels,click)=>labels.map((text,i)=>{
+  const b=document.createElement('button');
+  b.textContent=text;
+  b.onclick=()=>click(i);
+  byId(id).appendChild(b);
+  return b;
+});
+const tabs=buttons('tabs',items.map(item=>item[1].name),i=>select(items[i][0]));
+const modes=buttons('mode',views,i=>{mode=i;show()});
+function show(){
+  const c=data.cases[selected],a=[0,2,3,1][mode];
+  byId('right').src=c.images[1];
+  byId('left').src=c.images[a];
+  byId('left').alt=titles[a];
+  byId('labelA').textContent=titles[a];
+  byId('labelB').textContent=mode==2?'曲面显示':'5.8 去料';
+  for(const id of ['line','slider','labelA','left']) byId(id).hidden=mode==3;
+  byId('hint').textContent=['左右拖动对照同一视角下的两版去料结果','拖动对照设计与去料，验收只使用去料实体','两边使用同一份余料数据，切换显示方式不会改变导出几何','最终时刻的去料实体，已隐藏刀具和夹具'][mode];
+  modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(mode===i)));
+}
+byId('slider').oninput=()=>byId('stage').style.setProperty('--at',byId('slider').value+'%');
+function select(key){
+  selected=key;
+  const c=data.cases[key],s=c.z,a=s.access,n=c.step,t=c.tolerance;
+  const values=[a.top_mm3,a.bottom_mm3,a.open_mm3,a.enclosed_mm3];
+  const colors=['#71e1bf','#66aefa','#b397ed','#ffc27b'];
+  const names=['目标顶面以上','目标底面以下','外轮廓和贯通区','沿 Z 轴被遮挡'];
+  maps(c);
+  const status=pass(c)?(n.unresolved||c.normal.unresolved||n.excess||n.short||c.normal.high||c.normal.deep?'网格达标 · 法向待复核':'三向网格达标'):'需复核 · '+failures(c).join(' / ');
+  const pitch=v=>v.step.map(x=>Number(x.toFixed(5))).join(' × ');
+  byId('info').innerHTML='<div class="split"><h2>'+c.name+'</h2><span class="'+(status==='三向网格达标'?'good':'warn')+'">'+status+'</span></div><p>'+c.note+'</p>'+
+    '<div class="tag">5.8 默认网格残料　/　mm³</div><div class="hero mono">'+fmt(s.residual_mm3,3)+'</div>'+
+    detail('5.7 原残料',fmt(c.prior.residual_mm3,3)+' mm³')+
+    detail('加密后残料',fmt(c.fine.residual_mm3,3)+' mm³')+
+    '<div class="strip">'+values.map((v,i)=>'<span style="background:'+colors[i]+';width:'+(s.residual_mm3?100*v/s.residual_mm3:0)+'%"></span>').join('')+'</div>'+
+    values.map((v,i)=>detail('<i class="dot" style="background:'+colors[i]+'"></i>'+names[i],fmt(v,3)+' mm³')).join('')+
+    '<div class="ruler">'+detail('网格间距 · 默认',pitch(s)+' mm')+detail('网格间距 · 加密',pitch(c.fine)+' mm')+
+    detail('余量 / 缺料限值',fmt(t.left_mm,3)+' / '+fmt(t.over_mm,3)+' mm')+
+    detail('超差列 · 余量 / 缺料',fmt(s.high,0)+' / '+fmt(s.deep,0),s.high||s.deep?'warn':'')+
+    detail('STEP 已测 / 未判定',n.measured+' / '+n.unresolved,n.unresolved?'warn':'')+
+    detail('STEP 最大余量 / 缺料',fmt(n.max_left,4)+' / '+fmt(n.max_over,4)+' mm')+
+    detail('STEP 超差 · 余量 / 缺料',n.excess+' / '+n.short,n.excess||n.short?'warn':'')+
+    detail('自适应抽检 · 已测 / 未判定',c.normal.measured+' / '+c.normal.unresolved)+
+    detail('STL 回读体积差',fmt(Math.abs(c.export.delta),6)+' mm³')+
+    detail('运动段 / 模拟时长',fmt(c.segments,0)+' / '+fmt(c.time/3600)+' h')+'</div>';
+  tabs.forEach((b,i)=>{
+    const active=key===items[i][0];
+    b.setAttribute('aria-pressed',String(active));
+    byId('row-'+items[i][0]).className=active?'current':'';
+  });
+  show();
+}
+byId('rows').innerHTML=items.map(([k,c])=>'<tr id="row-'+k+'"><td><button id="jump-'+k+'">'+c.name+'</button></td>'+['prior','z','fine','x','y'].map(a=>'<td>'+fmt(c[a].residual_mm3)+'</td>').join('')+'<td>'+c.step.excess+' / '+c.step.short+'</td><td>'+c.step.unresolved+'</td><td>'+(pass(c)?'<span class="good">无</span>':'<span class="warn">'+failures(c).join(' / ')+'</span>')+'</td></tr>').join('');
+for(const [key] of items)byId('jump-'+key).onclick=()=>{select(key);byId('tabs').scrollIntoView({block:'start'})};
+byId('dieResult').textContent='Z 向残料减少 '+reduction(die.rough.base,die.ball.base);
+byId('controls').innerHTML=['rough','ball'].map((k,i)=>{
+  const d=die[k],title=['01　平底刀分层开粗','02　追加连续变角球刀精修'][i];
+  return '<div class="box control"><img loading="lazy" alt="'+title+'" src="'+data.die_pics[i]+'"><div class="caption"><div class="split"><h3>'+title+'</h3><span class="mono">'+fmt(d.segments,0)+' 段</span></div>'+
+    detail('残料 · Z / 加密 Z　mm³',fmt(d.base.residual_mm3,3)+' / '+fmt(d.fine.residual_mm3,3))+
+    detail('残料 · X / Y　mm³',fmt(d.x.residual_mm3,3)+' / '+fmt(d.y.residual_mm3,3))+
+    detail('余量超差列 · Z / 加密 Z / X / Y',[d.base,d.fine,d.x,d.y].map(u=>fmt(u.high,0)).join(' / '),'warn')+
+    detail('缺料超差列 · Z / 加密 Z / X / Y',[d.base,d.fine,d.x,d.y].map(u=>fmt(u.deep,0)).join(' / '))+
+    detail('法向抽检 · 超差 / 未判定',(d.normal.high+d.normal.deep)+' / '+d.normal.unresolved)+'</div></div>';
+}).join('');
+byId('dieNote').textContent='精修后仍有轴向余量超差。法向抽检只覆盖有限位置，不能据此判定整个曲面达标。';
+byId('footer').innerHTML='七件在两档 Z 向网格均跑至终点，未报干涉。STEP 测点和自适应抽检均沿法向重放刀具扫掠，搜索范围 ±1.25 mm。STL 回读体积差仅检查导出一致性。仅供离线仿真，未做实机标定。<br>5.8 内核 SHA-256　'+data.engine;
+select(selected);
+</script>
+</html>

@@ -1,0 +1,136 @@
+{
+  "model": "yoke",
+  "title": "双耳回转支座",
+  "unit": "mm",
+  "feature_stages": 12,
+  "fcstd_reload": true,
+  "step_reload": true,
+  "closed": true,
+  "solid_count": 1,
+  "valid": true,
+  "faces": 118,
+  "size": [
+    142.0,
+    96.0,
+    79.0
+  ],
+  "volume_mm3": 244153.69464,
+  "step_volume_delta_mm3": 0.0,
+  "stl_linear_deflection_mm": 0.015,
+  "stl_angular_deflection_rad": 0.1,
+  "stl_triangles": 21920,
+  "stl_solid": true,
+  "stl_connected_components": 1,
+  "stl_self_intersections": false,
+  "stl_volume_mm3": 244151.5,
+  "solid_probes": [
+    {
+      "feature": "轴心",
+      "xyz": [
+        -41.0,
+        0,
+        48
+      ],
+      "material": false
+    },
+    {
+      "feature": "座孔壁",
+      "xyz": [
+        -41.0,
+        17.0,
+        48
+      ],
+      "material": true
+    },
+    {
+      "feature": "沉台",
+      "xyz": [
+        -48.0,
+        17.0,
+        48
+      ],
+      "material": false
+    },
+    {
+      "feature": "冠部螺孔",
+      "xyz": [
+        -41.0,
+        0,
+        73
+      ],
+      "material": false
+    },
+    {
+      "feature": "支撑筋",
+      "xyz": [
+        -27,
+        22,
+        15
+      ],
+      "material": true
+    },
+    {
+      "feature": "轴心",
+      "xyz": [
+        41.0,
+        0,
+        48
+      ],
+      "material": false
+    },
+    {
+      "feature": "座孔壁",
+      "xyz": [
+        41.0,
+        17.0,
+        48
+      ],
+      "material": true
+    },
+    {
+      "feature": "沉台",
+      "xyz": [
+        48.0,
+        17.0,
+        48
+      ],
+      "material": false
+    },
+    {
+      "feature": "冠部螺孔",
+      "xyz": [
+        41.0,
+        0,
+        73
+      ],
+      "material": false
+    },
+    {
+      "feature": "支撑筋",
+      "xyz": [
+        27,
+        22,
+        15
+      ],
+      "material": true
+    },
+    {
+      "feature": "底板中心",
+      "xyz": [
+        0,
+        0,
+        2
+      ],
+      "material": false
+    },
+    {
+      "feature": "安装座",
+      "xyz": [
+        67.0,
+        0,
+        6.0
+      ],
+      "material": true
+    }
+  ]
+}

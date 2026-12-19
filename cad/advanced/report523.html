@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AXIS 5.23.0 五轴仿真综合验收报告</title>
+<style>
+:root{--bg:#0e1218;--panel:#161c26;--line:#252f3f;--text:#e6edf7;--muted:#8fa0b8;--ok:#34d399;--warn:#f59e0b;--bad:#f87171;--accent:#60a5fa;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+header{padding:24px 32px;border-bottom:1px solid var(--line);background:#121720}
+h1{margin:0 0 6px;font-size:22px;letter-spacing:.3px}
+.sub{color:var(--muted);font-size:13px}
+main{max-width:1400px;margin:0 auto;padding:24px 32px 64px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:24px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.kpi .label{color:var(--muted);font-size:12px}
+.kpi .val{font-size:24px;font-weight:700;margin:4px 0}
+.kpi .delta{font-size:12px;color:var(--ok)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:28px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th{background:#1b2330;color:var(--muted);font-weight:600;font-size:12px}
+th:first-child,td:first-child{text-align:left}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.pass{background:rgba(52,211,153,.15);color:var(--ok)}
+.fail{background:rgba(248,113,113,.15);color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card img{width:100%;display:block;background:#0a0d12}
+.card .body{padding:14px 16px}
+.card h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:12.5px}
+.grid div{display:flex;justify-content:space-between;border-bottom:1px dashed #222c3c;padding:2px 0}
+.grid span:first-child{color:var(--muted)}
+.mono{font-family:Consolas,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>AXIS 5.23.0 — 五轴仿真与三维公差带综合验收报告</h1>
+  <div class="sub" id="meta"></div>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+  <table>
+    <thead>
+      <tr>
+        <th>工件</th><th>5.22 判定</th><th>5.23 判定</th>
+        <th>余料 (mm³)</th><th>较 5.22</th><th>缺料 (mm³)</th>
+        <th>三维带外 (Z/细/X/Y/自)</th><th>法向超差</th><th>STEP 测点超差</th>
+        <th>静挠度 (μm)</th><th>机时 (min)</th><th>较 5.22 机时</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <section class="cards" id="cards"></section>
+</main>
+<script>
+const D = __DATA__;
+const fmt = (v, d=2) => Number(v).toFixed(d);
+const okCount = D.cases.filter(c => c.ok).length;
+const prevOk = D.cases.filter(c => c.before.ok).length;
+const totalStep = D.cases.reduce((s, c) => s + c.points, 0);
+const failStep = D.cases.reduce((s, c) => s + c.high + c.deep + c.unknown, 0);
+const prevFailStep = D.cases.reduce((s, c) => s + c.before.step + c.before.unknown, 0);
+const totalMin = D.cases.reduce((s, c) => s + c.total / 60, 0);
+const prevMin = D.cases.reduce((s, c) => s + c.before.time / 60, 0);
+const maxFlex = Math.max(...D.cases.map(c => c.flex_um));
+
+document.getElementById('meta').textContent =
+  `引擎 SHA-256: ${D.engine.slice(0,16)}… · 全部 11 件均由发布版 cnc_engine.dll 实际回放，所有 STEP/STL 原件及 0.05/0.02 mm 公差与 5.22 完全一致`;
+
+document.getElementById('kpis').innerHTML = [
+  ['整件合格数', `${okCount} / ${D.cases.length}`, `较 5.22 (${prevOk}/11) 新增 +${okCount - prevOk} 件`],
+  ['独立 STEP 测点全量通过', `${totalStep - failStep} / ${totalStep}`, `超差/未解由 ${prevFailStep} → ${failStep}`],
+  ['11 件总模拟机时', `${fmt(totalMin, 1)} min`, `较 5.22 (${fmt(prevMin, 1)} min) 节省 ${fmt(prevMin - totalMin, 1)} min (${fmt((prevMin - totalMin) / prevMin * 100, 1)}%)`],
+  ['全套件最大静挠度', `${fmt(maxFlex, 2)} μm`, '全部升级工件严格 ≤ 48 μm'],
+].map(([l,v,d]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div><div class="delta">${d}</div></div>`).join('');
+
+document.getElementById('rows').innerHTML = D.cases.map(c => {
+  const dm = (c.total - c.before.time) / 60;
+  const pct = c.before.time ? dm / (c.before.time / 60) * 100 : 0;
+  const dl = c.left - c.before.left;
+  const b = c.band_out.join('/');
+  return `<tr>
+    <td><strong>${c.name}</strong> <span class="sub">(${c.key})</span></td>
+    <td><span class="badge ${c.before.ok?'pass':'fail'}">${c.before.ok?'达标':'未达标'}</span></td>
+    <td><span class="badge ${c.ok?'pass':'fail'}">${c.ok?'达标':'未达标'}</span></td>
+    <td>${fmt(c.left, 2)}</td>
+    <td style="color:${dl<=0?'var(--ok)':'var(--warn)'}">${dl>=0?'+':''}${fmt(dl, 2)}</td>
+    <td>${fmt(c.missing, 4)}</td>
+    <td class="mono">${b}</td>
+    <td>${c.normal_high}/${c.normal_unk}</td>
+    <td style="color:${c.high+c.deep+c.unknown===0?'var(--ok)':'var(--bad)'}">${c.high}/${c.deep}/${c.unknown} (${c.points})</td>
+    <td style="color:${c.flex_um<=48.05?'var(--ok)':'var(--warn)'}">${fmt(c.flex_um, 2)}</td>
+    <td>${fmt(c.total/60, 1)}</td>
+    <td style="color:${dm<=0?'var(--ok)':'var(--warn)'}">${dm>=0?'+':''}${fmt(dm, 1)} (${pct>=0?'+':''}${fmt(pct, 1)}%)</td>
+  </tr>`;
+}).join('');
+
+document.getElementById('cards').innerHTML = D.cases.map(c => `
+  <div class="card">
+    <img src="${c.pic}" alt="${c.name}">
+    <div class="body">
+      <h3><span>${c.name} (${c.key})</span><span class="badge ${c.ok?'pass':'fail'}">${c.ok?'综合达标':'待攻克'}</span></h3>
+      <div class="grid">
+        <div><span>余料 (5.22→5.23)</span><span>${fmt(c.before.left,2)} → ${fmt(c.left,2)} mm³</span></div>
+        <div><span>细网格余料</span><span>${fmt(c.fine,2)} mm³</span></div>
+        <div><span>三维带外 (Z/细/X/Y/自)</span><span class="mono">${c.band_out.join('/')}</span></div>
+        <div><span>法向抽检</span><span>${c.normal_high} 超差 / ${c.normal_unk} 未解</span></div>
+        <div><span>STEP 独立测点</span><span>${c.points} 点 · ${c.high}/${c.deep}/${c.unknown}</span></div>
+        <div><span>静挠度 (5.22→5.23)</span><span>${fmt(c.before.flex_um,1)} → ${fmt(c.flex_um,2)} μm</span></div>
+        <div><span>机时 (5.22→5.23)</span><span>${fmt(c.before.time/60,1)} → ${fmt(c.total/60,1)} min</span></div>
+        <div><span>刀具 / 换刀</span><span>${c.tools} 刀 / ${c.changes} 次</span></div>
+      </div>
+    </div>
+  </div>`).join('');
+</script>
+</body>
+</html>

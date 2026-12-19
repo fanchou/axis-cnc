@@ -1,0 +1,61 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "impeller",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 7.0
+    },
+    "stock_diameter": {
+      "source": "assumption",
+      "value": 144.0
+    },
+    "bore_d0": {
+      "source": "assumption",
+      "value": 9.0
+    },
+    "bore_diameter": {
+      "source": "assumption",
+      "value": 16.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0"
+      ],
+      "diameter": "stock_diameter"
+    },
+    {
+      "id": "bore",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "bore_d0"
+      ],
+      "diameter": "bore_diameter",
+      "origin": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "drill_bore",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "bore"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

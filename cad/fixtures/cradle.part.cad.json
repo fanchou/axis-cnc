@@ -1,0 +1,97 @@
+{
+  "schema_version": "text2cad.part_dsl.v1",
+  "part_id": "cradle",
+  "units": "mm",
+  "parameters": {
+    "stock_d0": {
+      "source": "assumption",
+      "value": 68.0
+    },
+    "stock_d1": {
+      "source": "assumption",
+      "value": 52.0
+    },
+    "stock_d2": {
+      "source": "assumption",
+      "value": 16.0
+    },
+    "pin0_d0": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "pin0_diameter": {
+      "source": "assumption",
+      "value": 4.0
+    },
+    "pin1_d0": {
+      "source": "assumption",
+      "value": 18.0
+    },
+    "pin1_diameter": {
+      "source": "assumption",
+      "value": 4.0
+    }
+  },
+  "features": [
+    {
+      "id": "stock",
+      "op": "box_solid",
+      "failure_policy": "hard_fail",
+      "size": [
+        "stock_d0",
+        "stock_d1",
+        "stock_d2"
+      ]
+    },
+    {
+      "id": "pin0",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "pin0_d0"
+      ],
+      "diameter": "pin0_diameter",
+      "origin": [
+        10.0,
+        18.0,
+        -1
+      ]
+    },
+    {
+      "id": "cut_pin0",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "stock",
+        "pin0"
+      ]
+    },
+    {
+      "id": "pin1",
+      "op": "cylinder",
+      "failure_policy": "hard_fail",
+      "size": [
+        "pin1_d0"
+      ],
+      "diameter": "pin1_diameter",
+      "origin": [
+        58.0,
+        18.0,
+        -1
+      ]
+    },
+    {
+      "id": "cut_pin1",
+      "op": "cut",
+      "failure_policy": "hard_fail",
+      "operands": [
+        "cut_pin0",
+        "pin1"
+      ]
+    }
+  ],
+  "outputs": {
+    "step": "artifacts/part.step",
+    "glb": null
+  }
+}

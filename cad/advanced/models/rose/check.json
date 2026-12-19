@@ -1,0 +1,25 @@
+{
+  "front": {
+    "faces": 272064,
+    "edge_midpoint_p99": 0.00836682333566621,
+    "max_midpoint": 0.022599513095332924,
+    "max_centroid": 0.015436856325766968
+  },
+  "back": {
+    "faces": 51788,
+    "edge_midpoint_p99": 0.0047145080370206115,
+    "max_midpoint": 0.004999915385946352,
+    "max_centroid": 0.006094353138250241
+  },
+  "step_hash": "bda44ce1ab9089abbe825d31661a212067936a017275443b810f2c613f2e9c57",
+  "stl_hash": "a6cd6e44721d81cb44a81655538188c3cfcc5de5589f351b7ceb96f3450a3ec9",
+  "design": "48effe3eae2b01a140418c353883bc38aacbaefa4a603923bb63f57999f6e0ba",
+  "volume_mm3": 31717.515793217466,
+  "size_mm": [
+    64.0,
+    58.02515207698164,
+    31.0
+  ],
+  "faces": 335372,
+  "min_sampled_vertical_web_mm": 2.478271263956998
+}
