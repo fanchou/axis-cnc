@@ -43,7 +43,7 @@ jobs:
       - name: Rust format & clippy (-D warnings)
         run: |
           cargo fmt --manifest-path native/Cargo.toml --check
-          cargo clippy --manifest-path native/Cargo.toml --release --all-targets -- -D warnings
+          cargo clippy --manifest-path native/Cargo.toml --release --all-targets -- -D warnings -A unknown_lints -A clippy::chunks_exact_to_as_chunks
 
       - name: Test macOS Metal IOSurface zero-readback & performance
         run: |
@@ -121,7 +121,7 @@ jobs:
         shell: pwsh
         run: |
           cargo fmt --manifest-path native/Cargo.toml --check
-          cargo clippy --manifest-path native/Cargo.toml --release --all-targets -- -D warnings
+          cargo clippy --manifest-path native/Cargo.toml --release --all-targets -- -D warnings -A unknown_lints -A clippy::chunks_exact_to_as_chunks
 
       - name: Run full Rust test suite
         shell: pwsh

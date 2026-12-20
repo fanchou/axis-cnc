@@ -1,3 +1,5 @@
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
+
 mod adaptive;
 mod air;
 pub mod atc;

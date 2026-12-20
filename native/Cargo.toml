@@ -8,7 +8,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 wgpu = "24.0.5"
-bytemuck = {version = "1.25", features = ["derive"]}
+bytemuck = { version = "1.25", features = ["derive", "min_const_generics"] }
 pollster = "0.4.0"
 glam = "0.30"
 serde = { version = "1", features = ["derive"] }
