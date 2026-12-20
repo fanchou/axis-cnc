@@ -7,7 +7,7 @@ struct Scene {
     params:vec4f,
     axes:vec4f,
     status:vec4f,
-    models:array<mat4x4f,34>,
+    models:array<mat4x4f,42>,
     stock_finish:vec4f,
 }
 @group(0) @binding(0) var<uniform> s:Scene;

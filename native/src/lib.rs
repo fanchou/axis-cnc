@@ -2032,3 +2032,19 @@ pub unsafe extern "C" fn cnc_command(
     r.reply.push(0);
     r.reply.as_ptr()
 }
+
+#[cfg(test)]
+mod shader_layout_tests {
+    use crate::machine;
+
+    #[test]
+    fn metal_wgsl_model_array_matches_machine_count() {
+        let wgsl = include_str!("metal.wgsl");
+        let expected = format!("models:array<mat4x4f,{}>,", machine::COUNT);
+        assert!(
+            wgsl.contains(&expected),
+            "metal.wgsl Scene.models array size out of sync with machine::COUNT ({})",
+            machine::COUNT
+        );
+    }
+}
