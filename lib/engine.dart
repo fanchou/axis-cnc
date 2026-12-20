@@ -580,6 +580,58 @@ class ToolExchange {
   String phase(double t) => phases[index(t)];
 }
 
+class WorkpieceFlip {
+  final double start, end;
+  final int line;
+  const WorkpieceFlip({
+    required this.start,
+    required this.end,
+    required this.line,
+  });
+
+  static const phases = [
+    '解除装夹 · 停机分离',
+    '垂直抬离工位',
+    '绕 X 轴 180° 翻转',
+    '落位重装对齐',
+    '基准复核 · 准备正面',
+  ];
+  static const stops = [0.0, 0.10, 0.24, 0.76, 0.92, 1.0];
+
+  double get duration => (end - start).clamp(1e-6, double.infinity);
+  bool contains(double t) => t >= start && t < end;
+  double progress(double t) => ((t - start) / duration).clamp(0.0, 1.0);
+
+  static double _smooth(double x) {
+    final v = x.clamp(0.0, 1.0);
+    return v * v * (3.0 - 2.0 * v);
+  }
+
+  /// Normalized vertical lift [0..1] matching Rust `flip_pose`.
+  double liftFactor(double t) {
+    final u = progress(t);
+    if (u < 0.10) return 0.0;
+    if (u < 0.24) return _smooth((u - 0.10) / 0.14);
+    if (u < 0.76) return 1.0;
+    if (u < 0.92) return 1.0 - _smooth((u - 0.76) / 0.16);
+    return 0.0;
+  }
+
+  /// Rotation angle in degrees [0..180] around X-axis matching Rust `flip_pose`.
+  double angleDeg(double t) => _smooth((progress(t) - 0.24) / 0.52) * 180.0;
+
+  int phaseIndex(double t) {
+    final u = progress(t);
+    for (int i = 0; i < 5; i++) {
+      if (u < stops[i + 1]) return i;
+    }
+    return 4;
+  }
+
+  String phase(double t) => phases[phaseIndex(t)];
+  double stageMidTime(int i) => start + duration * (stops[i] + stops[i + 1]) * 0.5;
+}
+
 enum RotaryMode { highlights, all, off }
 
 class AxisRun {
@@ -640,6 +692,32 @@ class Job {
   ToolExchange? exchange(double t) {
     final c = nextExchange(t);
     return c != null && c.start <= t ? c : null;
+  }
+
+  late final WorkpieceFlip? flipEvent = () {
+    final win = info['flip_window'];
+    if (win is Map) {
+      final s = (win['start'] as num?)?.toDouble();
+      final e = (win['end'] as num?)?.toDouble();
+      final ln = (win['line'] as num?)?.toInt() ?? 0;
+      if (s != null && e != null && e > s) {
+        return WorkpieceFlip(start: s, end: e, line: ln);
+      }
+    }
+    final flipEnd = (info['flip'] as num?)?.toDouble();
+    if (flipEnd != null && flipEnd > 0) {
+      return WorkpieceFlip(
+        start: (flipEnd - 30.0).clamp(0.0, flipEnd),
+        end: flipEnd,
+        line: 0,
+      );
+    }
+    return null;
+  }();
+
+  WorkpieceFlip? activeFlip(double t) {
+    final f = flipEvent;
+    return f != null && f.contains(t) ? f : null;
   }
 
   late final List<AxisRun> rotations =
@@ -726,12 +804,21 @@ class Job {
     RotaryMode rotary = RotaryMode.highlights,
   }) {
     final c = observe ? nextExchange(t) : null;
+    final f = observe ? flipEvent : null;
     final r = nextRotation(t, mode: rotary);
     double next = t + dt * rate;
     if (c != null) {
       next = t < c.start
           ? next.clamp(t, c.start)
           : (t + dt * rate.clamp(0.0, 1.0)).clamp(t, c.end);
+    }
+    if (f != null && t < f.end) {
+      // Pace the 30s workpiece flip at ~5x (~6s wall time) when fast-forwarding
+      // so the 3D flip-over animation and prompt are always clearly visible.
+      final flipRate = rate <= 1.0 ? rate : rate.clamp(0.0, 5.0);
+      next = t < f.start
+          ? next.clamp(t, f.start)
+          : (t + dt * flipRate).clamp(t, f.end);
     }
     if (r == null) return next;
     if (t < r.start) return next.clamp(t, r.start);

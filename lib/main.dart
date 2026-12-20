@@ -1964,6 +1964,25 @@ class _SimulatorState extends State<Simulator>
     playbackFocus.requestFocus();
   });
 
+  void replayFlip() => change(() {
+    final f = job?.flipEvent;
+    if (f == null) return;
+    exitPreview();
+    closeInspection();
+    replay = null;
+    axisReplay = null;
+    probe = basePoint = null;
+    wide = cabin = measuring = follow = heat = rawStock = false;
+    machine = auto = showTool = true;
+    observeChanges = true;
+    zoom = 1;
+    time = f.start;
+    playing = true;
+    frames = 0;
+    watch.reset();
+    playbackFocus.requestFocus();
+  });
+
   Future<void> chooseRotation() async {
     final j = job!;
     final resume = playing;
@@ -2054,6 +2073,14 @@ class _SimulatorState extends State<Simulator>
               chooseExchange,
               short: small,
               selected: job!.exchange(position) != null,
+            ),
+          if (job!.flipEvent != null)
+            action(
+              Icons.flip_camera_android_rounded,
+              '翻面演示',
+              replayFlip,
+              short: w < 1040,
+              selected: job!.activeFlip(position) != null,
             ),
           if (job!.rotations.isNotEmpty)
             action(
@@ -2175,14 +2202,19 @@ class _SimulatorState extends State<Simulator>
                 children: [
                   Text(
                     playing &&
-                            speed > 1 &&
-                            job!.rotation(
-                                  position,
-                                  mode: axisReplay == null
-                                      ? rotaryMode
-                                      : RotaryMode.all,
-                                ) !=
-                                null
+                            speed > 5 &&
+                            observeChanges &&
+                            job!.activeFlip(position) != null
+                        ? '翻面'
+                        : playing &&
+                              speed > 1 &&
+                              job!.rotation(
+                                    position,
+                                    mode: axisReplay == null
+                                        ? rotaryMode
+                                        : RotaryMode.all,
+                                  ) !=
+                                  null
                         ? '慢放'
                         : '$speed×',
                     style: label(bold: true),
@@ -2328,6 +2360,8 @@ class _SimulatorState extends State<Simulator>
                   ? "主轴安装面坐标"
                   : job!.info["flip"] == null
                   ? "刀尖坐标"
+                  : job!.activeFlip(shown) != null
+                  ? "停机翻面 · 背面 → 正面"
                   : shown < job!.info["flip"]
                   ? "工序 1 · 背面"
                   : "工序 2 · 正面"}   /   ${machineCoords ? "MCS" : "G54"}   ·   毫米   ·   ${job!.info['cols']} × ${job!.info['rows']}'

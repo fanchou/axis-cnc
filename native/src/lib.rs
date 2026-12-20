@@ -900,12 +900,48 @@ impl Renderer {
         let wide_requested = flags & 128 != 0 && flags & 4 != 0;
         let auto_atc = changing && flags & (1 | 256) != 0 && flags & (1 << 18) == 0;
         let wide = wide_requested && !auto_atc;
-        let door = if wide {
+        let flip_anim = (!preview && !fixture_only)
+            .then(|| self.sim.program.flip.map(|i| self.sim.program.moves[i]))
+            .flatten()
+            .filter(|fm| state.time >= fm.start && state.time < fm.end)
+            .map(|fm| {
+                let u =
+                    ((state.time - fm.start) / (fm.end - fm.start).max(1e-6)).clamp(0., 1.) as f32;
+                let (lift, angle, xform) = flip_pose(u, setup.depth, setup.height);
+                (u, lift, angle, xform)
+            });
+        // Retract spindle head safely upward during workpiece flip so the rotating
+        // part always has generous visual clearance below the cutter.
+        let flip_retract = flip_anim.map_or(0., |(u, _, _, _)| {
+            let clear = (setup.depth * 0.55 + setup.height * 0.45).max(48.) + 75.;
+            smoothstep(u / 0.14) * (1. - smoothstep((u - 0.88) / 0.12)) * clear
+        });
+        let tip = tip + Vec3::Z * flip_retract;
+        let axes = if flip_retract > 0. {
+            machine::Pose {
+                tip,
+                carriage: pose.carriage,
+                cradle: pose.cradle,
+                part: pose.part,
+            }
+            .axes(gauge)
+        } else {
+            axes
+        };
+        let manual_door = if wide {
             ((flags >> 10) & 255) as f32 / 255.
         } else {
             0.
         };
-        let inspecting = wide && (door > 0. || flags & (1 << 18) != 0);
+        let flip_door = if wide {
+            flip_anim.map_or(0., |(u, _, _, _)| {
+                smoothstep(u / 0.14) * (1. - smoothstep((u - 0.88) / 0.12))
+            })
+        } else {
+            0.
+        };
+        let door = manual_door.max(flip_door);
+        let inspecting = wide && (manual_door > 0. || flags & (1 << 18) != 0);
         let coolant = flags & 512 != 0
             && flags & 32 == 0
             && m.coolant
@@ -936,7 +972,13 @@ impl Renderer {
             } else {
                 table * Mat4::from_translation(-Vec3::Z * (setup.height + setup.lift()))
             },
-            if fixture_only { Mat4::IDENTITY } else { table },
+            if fixture_only {
+                Mat4::IDENTITY
+            } else if let Some((_, _, _, fx)) = flip_anim {
+                table * fx
+            } else {
+                table
+            },
             spindle * Mat4::from_translation(Vec3::Z * gauge),
             spindle * Mat4::from_rotation_z(spin),
             table,
@@ -1042,6 +1084,8 @@ impl Renderer {
             )
         } else if flags & 64 != 0 {
             tip
+        } else if let Some((_, lift, _, _)) = flip_anim {
+            table.transform_point3(Vec3::Z * (lift * 0.55 - setup.height * 0.35))
         } else {
             table.transform_point3(-Vec3::Z * setup.height * 0.35)
         };
@@ -1059,6 +1103,8 @@ impl Renderer {
             980.
         } else if flags & 64 != 0 {
             (tool_def.diameter * 10.).max(62.)
+        } else if let Some((_, lift, _, _)) = flip_anim {
+            setup.width.max(setup.depth) * 2.35 + setup.height * 0.85 + lift * 1.35 + 35.
         } else {
             setup.width.max(setup.depth) * 2.06 + setup.height * 0.65 + 25.
         } / zoom
@@ -1972,8 +2018,12 @@ impl Renderer {
             }
         }
         let flip = prog.flip.map(|i| prog.moves[i].end);
+        let flip_window = prog.flip.map(|i| {
+            let fm = &prog.moves[i];
+            json!({"start": fm.start, "end": fm.end, "line": fm.line})
+        });
         let response = json!({"timeline":motion::timeline(prog,&code),"optimized":optimized,"changes":prog.changes,"magazine":prog.magazine,
-            "materials":material::PRESETS,"workpieces":workpieces::PARTS,"part":part,"design":design.is_some(),"flip":flip,
+            "materials":material::PRESETS,"workpieces":workpieces::PARTS,"part":part,"design":design.is_some(),"flip":flip,"flip_window":flip_window,
             "control":control,"catalog":parts::CATALOG,"setup":sim.setup,"code":code,"total":prog.total,"segments":prog.moves.len(),
             "lines":lines,"length":prog.length,"rapid":prog.rapid_length,"cols":sim.stock.cols,
             "rows":sim.stock.rows,"custom":sim.custom,"model":target.as_ref().map(|s|s.size.to_array()),"ended":prog.ended});
@@ -2033,9 +2083,43 @@ pub unsafe extern "C" fn cnc_command(
     r.reply.as_ptr()
 }
 
+fn smoothstep(x: f32) -> f32 {
+    let t = x.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+/// 5-stage physical workpiece flip-over transform during `AXIS_FLIP_X`:
+/// - 0.00..0.10: unlock / release fixture
+/// - 0.10..0.24: lift straight up clear of fixture & table
+/// - 0.24..0.76: rotate smoothly 0° -> 180° around workpiece X-axis center `(0, 0, -height/2)`
+/// - 0.76..0.92: lower squarely back onto fixture seat
+/// - 0.92..1.00: re-clamp & verify datum (at u=1.0, transform equals `Stock::flip_x` exactly)
+fn flip_pose(u: f32, depth: f32, height: f32) -> (f32, f32, Mat4) {
+    let lift_max = (depth * 0.55 + height * 0.45).max(48.);
+    let lift = if u < 0.10 {
+        0.
+    } else if u < 0.24 {
+        smoothstep((u - 0.10) / 0.14) * lift_max
+    } else if u < 0.76 {
+        lift_max
+    } else if u < 0.92 {
+        (1. - smoothstep((u - 0.76) / 0.16)) * lift_max
+    } else {
+        0.
+    };
+    let angle = smoothstep((u - 0.24) / 0.52) * std::f32::consts::PI;
+    let half_h = height * 0.5;
+    let xform = Mat4::from_translation(Vec3::Z * (lift - half_h))
+        * Mat4::from_rotation_x(angle)
+        * Mat4::from_translation(Vec3::Z * half_h);
+    (lift, angle, xform)
+}
+
 #[cfg(test)]
 mod shader_layout_tests {
+    use super::flip_pose;
     use crate::machine;
+    use glam::vec3;
 
     #[test]
     fn metal_wgsl_model_array_matches_machine_count() {
@@ -2046,5 +2130,25 @@ mod shader_layout_tests {
             "metal.wgsl Scene.models array size out of sync with machine::COUNT ({})",
             machine::COUNT
         );
+    }
+
+    #[test]
+    fn flip_pose_matches_stock_flip_x_at_completion() {
+        let (lift0, ang0, m0) = flip_pose(0.0, 66.0, 31.0);
+        assert_eq!(lift0, 0.0);
+        assert_eq!(ang0, 0.0);
+        assert!((m0.transform_point3(vec3(10., 12., -5.)) - vec3(10., 12., -5.)).length() < 1e-4);
+
+        let (lift_mid, ang_mid, _) = flip_pose(0.5, 66.0, 31.0);
+        assert!(lift_mid >= 48.0, "workpiece must clear fixture at mid-flip");
+        assert!((ang_mid - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+
+        let (lift1, ang1, m1) = flip_pose(1.0, 66.0, 31.0);
+        assert_eq!(lift1, 0.0);
+        assert!((ang1 - std::f32::consts::PI).abs() < 1e-4);
+        // Stock::flip_x maps (x, y, z) -> (x, -y, -height - z)
+        let p = vec3(10., 12., -5.);
+        let expected = vec3(10., -12., -31.0 - (-5.));
+        assert!((m1.transform_point3(p) - expected).length() < 1e-4);
     }
 }

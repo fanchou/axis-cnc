@@ -266,6 +266,7 @@ class MachiningView extends StatelessWidget {
     final a = f.axes;
     final t = f.time;
     final exchange = f.alarm == null ? job.exchange(t) : null;
+    final flip = f.alarm == null ? job.activeFlip(t) : null;
     final scan = a[9] > 0;
     final limit = a[9] - 1;
     final title = f.alarm != null
@@ -274,7 +275,10 @@ class MachiningView extends StatelessWidget {
         ? '防护门未闭合'
         : t >= job.duration
         ? '程序结束'
-        : exchange?.phase(t) ?? job.rotation(t)?.label ?? motion(a[15]);
+        : exchange?.phase(t) ??
+              flip?.phase(t) ??
+              job.rotation(t)?.label ??
+              motion(a[15]);
     final depth = (job.setup['height'] as num).toDouble();
     final tool = a[12] < 0 ? null : job.tool(a[12].toInt());
     final mounted = tool == null ? '空主轴' : "T${tool['id']}";
@@ -292,6 +296,7 @@ class MachiningView extends StatelessWidget {
         final tag = Offset(left, tip.dy - 49);
         final tagVisible =
             exchange == null &&
+            flip == null &&
             !wide &&
             showTool &&
             t < job.duration &&
@@ -320,6 +325,8 @@ class MachiningView extends StatelessWidget {
                         dot(
                           f.alarm != null
                               ? danger
+                              : flip != null
+                              ? amber
                               : t >= job.duration
                               ? aqua
                               : blue,
@@ -330,9 +337,11 @@ class MachiningView extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      exchange == null
-                          ? 'G54  ·  $mounted  ·  L${a[11].toInt()}'
-                          : '$mounted  ·  L${a[11].toInt()}${liveExchange ? "  ·  1×" : ""}',
+                      exchange != null
+                          ? '$mounted  ·  L${a[11].toInt()}${liveExchange ? "  ·  1×" : ""}'
+                          : flip != null
+                          ? '工序 1 背面 → 工序 2 正面  ·  ${numText(flip.angleDeg(t), 0)}° / 180°'
+                          : 'G54  ·  $mounted  ·  L${a[11].toInt()}',
                       style: label(number: true, color: muted, size: 11),
                     ),
                     if (wide &&
@@ -472,6 +481,85 @@ class MachiningView extends StatelessWidget {
                   ),
                 ),
               ),
+            if (flip != null && exchange == null && w > 540 && h > 220)
+              Positioned(
+                top: 18,
+                left: 256,
+                right: 98,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xf0221c14),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: amber),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Transform.rotate(
+                          angle: flip.angleDeg(t) * math.pi / 180.0,
+                          child: const Icon(
+                            Icons.flip_camera_android_rounded,
+                            size: 16,
+                            color: amber,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '翻面提示：工件绕 X 轴翻转 180°（背面 → 正面）',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: label(size: 12, bold: true, color: amber),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0x33f59e0b),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            '${numText(flip.angleDeg(t), 0)}°',
+                            style: label(
+                              size: 11,
+                              bold: true,
+                              number: true,
+                              color: amber,
+                            ),
+                          ),
+                        ),
+                        if (onChangeTime != null) ...[
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: () => onChangeTime!(flip.end),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                '跳过',
+                                style: label(
+                                  size: 11,
+                                  bold: true,
+                                  color: aqua,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (exchange != null && h > 225 && w > 324)
               Positioned(
                 left: 16,
@@ -485,6 +573,20 @@ class MachiningView extends StatelessWidget {
                           : 0),
                 ),
                 child: _ChangeStrip(job, exchange, t, onChangeTime),
+              )
+            else if (flip != null && h > 250 && w > 324)
+              Positioned(
+                left: 16,
+                bottom: 18,
+                width: math.min(
+                  372,
+                  w -
+                      32 -
+                      (detail && showTool && w > 510 && h > 300
+                          ? inset + 18
+                          : 0),
+                ),
+                child: _FlipStrip(flip, t, onChangeTime),
               )
             else
               Positioned(
@@ -661,6 +763,218 @@ class _ChangeStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FlipStrip extends StatelessWidget {
+  const _FlipStrip(this.flip, this.time, this.seek);
+  final WorkpieceFlip flip;
+  final double time;
+  final ValueChanged<double>? seek;
+
+  @override
+  Widget build(BuildContext context) {
+    final phase = flip.phaseIndex(time);
+    final angle = flip.angleDeg(time);
+    final lift = flip.liftFactor(time);
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xf0181d22),
+        border: Border.all(color: amber.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Transform.rotate(
+                angle: angle * math.pi / 180.0,
+                child: const Icon(
+                  Icons.flip_camera_android_rounded,
+                  size: 17,
+                  color: amber,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '工序 1 背面 → 工序 2 正面',
+                  style: label(bold: true, size: 14),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                '绕 X 轴 ${numText(angle, 0)}°',
+                style: label(size: 12, color: amber, bold: true, number: true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xff101419),
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(color: line),
+            ),
+            child: CustomPaint(
+              painter: _FlipDiagramPainter(lift: lift, angleDeg: angle),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: List.generate(
+              5,
+              (i) => Expanded(
+                child: Tooltip(
+                  message: '定位到${WorkpieceFlip.phases[i]}',
+                  child: InkWell(
+                    onTap: seek == null ? null : () => seek!(flip.stageMidTime(i)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 6,
+                      ),
+                      child: Container(
+                        height: 4,
+                        color: i < phase
+                            ? aqua
+                            : i == phase
+                            ? amber
+                            : line,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${phase + 1}/5  ${flip.phase(time)}',
+                  style: label(size: 12, bold: true, color: amber),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                '${numText(time - flip.start, 1)} / ${numText(flip.duration, 1)} s',
+                style: label(number: true, color: muted, size: 11),
+              ),
+            ],
+          ),
+          if (seek != null)
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2,
+                overlayShape: SliderComponentShape.noOverlay,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+              ),
+              child: SizedBox(
+                height: 24,
+                child: Slider(
+                  value: time.clamp(flip.start, flip.end),
+                  min: flip.start,
+                  max: flip.end,
+                  activeColor: amber,
+                  onChanged: (t) =>
+                      seek!(t.clamp(flip.start, flip.end - .000001)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlipDiagramPainter extends CustomPainter {
+  const _FlipDiagramPainter({required this.lift, required this.angleDeg});
+  final double lift;
+  final double angleDeg;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width * 0.5;
+    final baseY = size.height - 9.0;
+
+    // Stationary fixture / bonded base plate
+    final basePaint = Paint()..color = const Color(0xff2c3440);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(cx, baseY + 3), width: 116, height: 6),
+        const Radius.circular(1.5),
+      ),
+      basePaint,
+    );
+
+    // Subtle elevation guide when lifted
+    final liftPx = lift * 16.0;
+    final partCenterY = baseY - 6.0 - liftPx;
+    if (lift > 0.05) {
+      final guide = Paint()
+        ..color = amber.withValues(alpha: 0.45)
+        ..strokeWidth = 1.0;
+      canvas.drawLine(Offset(cx, baseY), Offset(cx, partCenterY + 6), guide);
+    }
+
+    // Rotating workpiece cross-section (amber = 背面/Op1, aqua = 正面/Op2)
+    canvas.save();
+    canvas.translate(cx, partCenterY);
+    canvas.rotate(angleDeg * math.pi / 180.0);
+    final body = Rect.fromCenter(center: Offset.zero, width: 78, height: 10);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(body, const Radius.circular(2)),
+      Paint()..color = const Color(0xff8e99a6),
+    );
+    // Top face before flip = Op1 Back (amber); bottom face before flip = Op2 Front (aqua)
+    canvas.drawRect(
+      Rect.fromLTWH(-39, -5, 78, 3.2),
+      Paint()..color = amber,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-39, 1.8, 78, 3.2),
+      Paint()..color = aqua,
+    );
+    // X-axis pivot dot at center
+    canvas.drawCircle(Offset.zero, 2.2, Paint()..color = ground);
+    canvas.restore();
+
+    // Left / right legend markers
+    final dotR = 3.0;
+    canvas.drawCircle(Offset(14, size.height * 0.34), dotR, Paint()..color = amber);
+    canvas.drawCircle(Offset(14, size.height * 0.68), dotR, Paint()..color = aqua);
+    _paintMiniLabel(canvas, '背面', Offset(22, size.height * 0.34 - 6), amber);
+    _paintMiniLabel(canvas, '正面', Offset(22, size.height * 0.68 - 6), aqua);
+    _paintMiniLabel(
+      canvas,
+      angleDeg < 90 ? '工序 1' : '工序 2',
+      Offset(size.width - 46, size.height * 0.5 - 6),
+      angleDeg < 90 ? amber : aqua,
+    );
+  }
+
+  void _paintMiniLabel(Canvas c, String text, Offset pos, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(c, pos);
+    tp.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_FlipDiagramPainter old) =>
+      (old.lift - lift).abs() > 1e-3 || (old.angleDeg - angleDeg).abs() > 0.1;
 }
 
 class Camera extends CustomPainter {
