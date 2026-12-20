@@ -343,6 +343,8 @@ pub struct Renderer {
     shadow_key: Option<(u64, u32, [u32; 3], u8)>,
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     presenter: Option<gpu_present::GpuPresenter>,
+    #[cfg(target_os = "windows")]
+    is_software_gpu: bool,
     reply: Vec<u8>,
 }
 impl Renderer {
@@ -384,6 +386,8 @@ impl Renderer {
                 ..Default::default()
             }))
         }?;
+        #[cfg(target_os = "windows")]
+        let is_software_gpu = adapter.get_info().device_type == gpu::DeviceType::Cpu;
         let (device, queue) =
             pollster::block_on(adapter.request_device(&Default::default(), None)).ok()?;
         let shader = device.create_shader_module(gpu::include_wgsl!("metal.wgsl"));
@@ -606,6 +610,8 @@ impl Renderer {
             shadow_key: None,
             #[cfg(any(target_os = "windows", target_os = "macos"))]
             presenter: None,
+            #[cfg(target_os = "windows")]
+            is_software_gpu,
             reply: vec![0],
             data: [0.; 58],
         })
@@ -671,6 +677,13 @@ impl Renderer {
     pub fn enable_gpu(&mut self) -> bool {
         if self.presenter.is_some() {
             return true;
+        }
+        // Windows WARP (Microsoft Basic Render Driver, DeviceType::Cpu) does not
+        // reliably support cross-API DX12<->D3D11 shared fences/textures; fall back
+        // cleanly to the standard CPU readback path on software-only Windows hosts.
+        #[cfg(target_os = "windows")]
+        if self.is_software_gpu {
+            return false;
         }
         self.presenter = gpu_present::GpuPresenter::new(&self.device);
         self.presenter.is_some()

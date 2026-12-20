@@ -711,6 +711,10 @@ impl GpuPresenter {
         if self.main_w == w && self.main_h == h && self.main_slots.is_some() {
             return true;
         }
+        if self.main_slots.is_some() {
+            // Drain pending GPU work before releasing the previous shared surfaces on resize.
+            device.poll(gpu::Maintain::Wait);
+        }
         let Some(s0) = self.backend.create_surface(device, w, h) else {
             return false;
         };
@@ -1035,6 +1039,17 @@ mod tests {
         let Some(mut r) = Renderer::new() else {
             return;
         };
+        #[cfg(target_os = "windows")]
+        if r.is_software_gpu {
+            assert!(
+                !r.enable_gpu(),
+                "Windows software (WARP) adapter should cleanly decline DX12->D3D11 shared presenter"
+            );
+            eprintln!(
+                "Skipping Windows DXGI hardware zero-readback benchmark on WARP software GPU"
+            );
+            return;
+        }
         assert!(r.enable_gpu(), "GPU zero-readback presenter failed to init");
         // Warm up both paths at 1920x1080
         let _ = r.render(1920, 1080, 0.0, 0.7, 0.5, 1.0, 0x1F);
