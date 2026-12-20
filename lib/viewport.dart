@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'engine.dart';
 import 'panels.dart';
 
-Widget _surfaceView(
+Widget surfaceView(
   Frame frame,
   bool detail, {
   int? mainTextureId,
@@ -32,6 +32,7 @@ class FixtureView extends StatelessWidget {
     required this.frame,
     required this.error,
     this.mainTextureId,
+    this.showSurface = true,
   });
   final Job job;
   final Json? seating;
@@ -39,6 +40,7 @@ class FixtureView extends StatelessWidget {
   final Frame? frame;
   final String? error;
   final int? mainTextureId;
+  final bool showSurface;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +52,7 @@ class FixtureView extends StatelessWidget {
       builder: (_, box) => Stack(
         fit: StackFit.expand,
         children: [
-          _surfaceView(frame!, false, mainTextureId: mainTextureId),
+          if (showSurface) surfaceView(frame!, false, mainTextureId: mainTextureId),
           Positioned(
             left: 18,
             top: 15,
@@ -120,7 +122,7 @@ class FixtureView extends StatelessWidget {
                     Text(
                       contacts
                           ? '按当前余料网格标示支撑面的几何接触，未计算压强、夹紧力或胶层强度。'
-                          : job.holding.describe(job.setup['round']),
+                          : job.fixtureDescription,
                       style: label(
                         size: 13,
                         color: job.holding == Holding.loose ? amber : muted,
@@ -144,11 +146,13 @@ class DesignView extends StatelessWidget {
     required this.frame,
     required this.error,
     this.mainTextureId,
+    this.showSurface = true,
   });
   final Job job;
   final Frame? frame;
   final String? error;
   final int? mainTextureId;
+  final bool showSurface;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +167,7 @@ class DesignView extends StatelessWidget {
       builder: (_, box) => Stack(
         fit: StackFit.expand,
         children: [
-          _surfaceView(frame!, false, mainTextureId: mainTextureId),
+          if (showSurface) surfaceView(frame!, false, mainTextureId: mainTextureId),
           Positioned(
             left: 18,
             top: 16,
@@ -235,6 +239,7 @@ class MachiningView extends StatelessWidget {
   final bool showTool;
   final String? error;
   final int? mainTextureId, detailTextureId;
+  final bool showSurface;
   final VoidCallback onTop, onDetail;
   const MachiningView({
     super.key,
@@ -249,6 +254,7 @@ class MachiningView extends StatelessWidget {
     required this.error,
     this.mainTextureId,
     this.detailTextureId,
+    this.showSurface = true,
     required this.onTop,
     required this.onDetail,
   });
@@ -269,15 +275,31 @@ class MachiningView extends StatelessWidget {
     final flip = f.alarm == null ? job.activeFlip(t) : null;
     final scan = a[9] > 0;
     final limit = a[9] - 1;
+    final run = job.rotation(t);
+    final passage = job.passageLabel(run);
+    // The timeline alone also includes air cutting. Use the sampled machine
+    // velocities and the engine's rolling stock removal rate for engagement.
+    final cutting =
+        run?.joint == true &&
+        a.length >= 53 &&
+        a[18] > .01 &&
+        a[14] > .01 &&
+        a[48].abs() > 1e-6 &&
+        a[49].abs() > 1e-6 &&
+        a[50].abs() > 1e-6 &&
+        a[51].abs() > 1e-6 &&
+        a[52].abs() > 1e-6;
     final title = f.alarm != null
         ? '干涉停机'
         : inspecting
         ? '防护门未闭合'
         : t >= job.duration
-        ? '程序结束'
+        ? job.isRotaryExample && job.hasTarget && !showTool
+              ? '加工完成 · 实际去料结果'
+              : '程序结束'
         : exchange?.phase(t) ??
               flip?.phase(t) ??
-              job.rotation(t)?.label ??
+              (cutting ? '五轴切削' : run?.label) ??
               motion(a[15]);
     final depth = (job.setup['height'] as num).toDouble();
     final tool = a[12] < 0 ? null : job.tool(a[12].toInt());
@@ -298,6 +320,7 @@ class MachiningView extends StatelessWidget {
             exchange == null &&
             flip == null &&
             !wide &&
+            !job.isRotaryExample &&
             showTool &&
             t < job.duration &&
             f.alarm == null &&
@@ -310,7 +333,7 @@ class MachiningView extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            _surfaceView(f, false, mainTextureId: mainTextureId),
+            if (showSurface) surfaceView(f, false, mainTextureId: mainTextureId),
             Positioned(
               left: 18,
               top: 18,
@@ -327,7 +350,7 @@ class MachiningView extends StatelessWidget {
                               ? danger
                               : flip != null
                               ? amber
-                              : t >= job.duration
+                              : cutting || t >= job.duration
                               ? aqua
                               : blue,
                         ),
@@ -344,7 +367,8 @@ class MachiningView extends StatelessWidget {
                           : 'G54  ·  $mounted  ·  L${a[11].toInt()}',
                       style: label(number: true, color: muted, size: 11),
                     ),
-                    if (wide &&
+                    if ((wide || run != null || job.isRotaryExample) &&
+                        f.alarm == null &&
                         exchange == null &&
                         !scan &&
                         w > 460 &&
@@ -354,6 +378,20 @@ class MachiningView extends StatelessWidget {
                         'A ${numText(a[3], 2)}°   C ${numText(a[4], 2)}°',
                         style: label(number: true, color: aqua, size: 12),
                       ),
+                      if (passage != null && h > 390) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          passage,
+                          style: label(bold: true, color: ink, size: 12),
+                        ),
+                      ],
+                      if (job.isRotaryExample && h > 360) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '去料率  ${numText(a[18], 1)} cm³/min',
+                          style: label(number: true, color: muted, size: 11),
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -509,7 +547,9 @@ class MachiningView extends StatelessWidget {
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            '翻面提示：工件绕 X 轴翻转 180°（背面 → 正面）',
+                            flip.guided
+                                ? '双侧夹爪翻面  ·  背面 → 正面'
+                                : '翻面提示：工件绕 X 轴翻转 180°（背面 → 正面）',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: label(size: 12, bold: true, color: amber),
@@ -546,11 +586,7 @@ class MachiningView extends StatelessWidget {
                               ),
                               child: Text(
                                 '跳过',
-                                style: label(
-                                  size: 11,
-                                  bold: true,
-                                  color: aqua,
-                                ),
+                                style: label(size: 11, bold: true, color: aqua),
                               ),
                             ),
                           ),
@@ -641,7 +677,7 @@ class MachiningView extends StatelessWidget {
                       ),
                       AspectRatio(
                         aspectRatio: 16 / 9,
-                        child: _surfaceView(
+                        child: surfaceView(
                           f,
                           true,
                           detailTextureId: detailTextureId,
@@ -828,9 +864,11 @@ class _FlipStrip extends StatelessWidget {
               5,
               (i) => Expanded(
                 child: Tooltip(
-                  message: '定位到${WorkpieceFlip.phases[i]}',
+                  message: '定位到${flip.stageName(i)}',
                   child: InkWell(
-                    onTap: seek == null ? null : () => seek!(flip.stageMidTime(i)),
+                    onTap: seek == null
+                        ? null
+                        : () => seek!(flip.stageMidTime(i)),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 2,
@@ -930,22 +968,24 @@ class _FlipDiagramPainter extends CustomPainter {
       Paint()..color = const Color(0xff8e99a6),
     );
     // Top face before flip = Op1 Back (amber); bottom face before flip = Op2 Front (aqua)
-    canvas.drawRect(
-      Rect.fromLTWH(-39, -5, 78, 3.2),
-      Paint()..color = amber,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(-39, 1.8, 78, 3.2),
-      Paint()..color = aqua,
-    );
+    canvas.drawRect(Rect.fromLTWH(-39, -5, 78, 3.2), Paint()..color = amber);
+    canvas.drawRect(Rect.fromLTWH(-39, 1.8, 78, 3.2), Paint()..color = aqua);
     // X-axis pivot dot at center
     canvas.drawCircle(Offset.zero, 2.2, Paint()..color = ground);
     canvas.restore();
 
     // Left / right legend markers
     final dotR = 3.0;
-    canvas.drawCircle(Offset(14, size.height * 0.34), dotR, Paint()..color = amber);
-    canvas.drawCircle(Offset(14, size.height * 0.68), dotR, Paint()..color = aqua);
+    canvas.drawCircle(
+      Offset(14, size.height * 0.34),
+      dotR,
+      Paint()..color = amber,
+    );
+    canvas.drawCircle(
+      Offset(14, size.height * 0.68),
+      dotR,
+      Paint()..color = aqua,
+    );
     _paintMiniLabel(canvas, '背面', Offset(22, size.height * 0.34 - 6), amber);
     _paintMiniLabel(canvas, '正面', Offset(22, size.height * 0.68 - 6), aqua);
     _paintMiniLabel(

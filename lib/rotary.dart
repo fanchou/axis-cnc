@@ -77,7 +77,10 @@ class _RotaryPickerState extends State<RotaryPicker> {
             ),
             Text(switch (mode) {
               RotaryMode.highlights => '高速时自动放慢每类动作的首次和最长一段，结束后恢复原倍率。',
-              RotaryMode.all => '放慢所有旋转轴动作。密集精修程序播放时间会显著增加。',
+              RotaryMode.all =>
+                j.isBlisk
+                    ? '逐道展示开粗与两侧精铣。单独回放一段时最高 1 倍速。'
+                    : '放慢所有旋转轴动作。密集精修程序播放时间会显著增加。',
               RotaryMode.off => '按所选倍率播放。点击下方任意一段可单独慢放。',
             }, style: label(color: muted, size: 12)),
             if (times != null)
@@ -137,10 +140,11 @@ class _RotaryPickerState extends State<RotaryPicker> {
                       '${r.label}　L${r.first}–${r.last}',
                       style: label(bold: true),
                     ),
-                    subtitle: Text(
-                      'ΔA ${numText(r.da, 2)}°   ΔC ${numText(r.dc, 2)}°',
-                      style: label(color: muted, number: true),
-                    ),
+                    subtitle: Text(switch (r.travel) {
+                      (final lo, final hi, final turn) when r.joint =>
+                        'A ${numText(lo, 2)}°–${numText(hi, 2)}°   C 累计 ${numText(turn, 2)}°',
+                      _ => 'ΔA ${numText(r.da, 2)}°   ΔC ${numText(r.dc, 2)}°',
+                    }, style: label(color: muted, number: true)),
                     trailing: Text(
                       '${clockText(r.start)}\n${numText(r.duration, 3)} s',
                       textAlign: TextAlign.end,

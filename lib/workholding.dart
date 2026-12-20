@@ -376,14 +376,20 @@ class _WorkholdingDialogState extends State<WorkholdingDialog> {
                                       Icons.warning_amber_rounded,
                                     Holding.jaws => Icons.center_focus_strong,
                                   },
-                                  text: mode.name(round),
+                                  text:
+                                      mode == Holding.bonded &&
+                                          widget.job.hasRiser
+                                      ? widget.job.fixtureName
+                                      : mode.name(round),
                                   onTap: () => setState(() => holding = mode),
                                 ),
                           ],
                         ),
                         const SizedBox(height: 11),
                         Text(
-                          holding.describe(round),
+                          holding == widget.job.holding
+                              ? widget.job.fixtureDescription
+                              : holding.describe(round),
                           style: label(
                             color: holding == Holding.loose ? amber : ink,
                             size: 13,

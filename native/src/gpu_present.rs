@@ -48,6 +48,7 @@ mod platform {
     };
     use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory4, IDXGIResource};
+    use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 
     pub(super) struct SharedSurface {
         _wgpu_tex: gpu::Texture,
@@ -66,7 +67,18 @@ mod platform {
         d3d11_ctx: ID3D11DeviceContext,
         d3d11_ctx4: ID3D11DeviceContext4,
         d3d11_fence: ID3D11Fence,
+        copy_event: HANDLE,
         fence_value: u64,
+    }
+
+    impl Drop for Backend {
+        fn drop(&mut self) {
+            if !self.copy_event.is_invalid() {
+                unsafe {
+                    let _ = CloseHandle(self.copy_event);
+                }
+            }
+        }
     }
 
     impl Backend {
@@ -121,6 +133,7 @@ mod platform {
                 res.ok()?;
             }
             let d3d11_fence = d3d11_fence?;
+            let copy_event = unsafe { CreateEventW(None, false, false, None).ok()? };
 
             Some(Self {
                 d3d12_device,
@@ -131,6 +144,7 @@ mod platform {
                 d3d11_ctx,
                 d3d11_ctx4,
                 d3d11_fence,
+                copy_event,
                 fence_value: 0,
             })
         }
@@ -262,12 +276,14 @@ mod platform {
             copy_inset: bool,
         ) -> bool {
             self.fence_value += 1;
-            let fv = self.fence_value;
+            let dx12_fv = self.fence_value;
+            self.fence_value += 1;
+            let copy_fv = self.fence_value;
             unsafe {
-                if self.d3d12_queue.Signal(&self.d3d12_fence, fv).is_err() {
+                if self.d3d12_queue.Signal(&self.d3d12_fence, dx12_fv).is_err() {
                     return false;
                 }
-                if self.d3d11_ctx4.Wait(&self.d3d11_fence, fv).is_err() {
+                if self.d3d11_ctx4.Wait(&self.d3d11_fence, dx12_fv).is_err() {
                     return false;
                 }
                 self.d3d11_ctx
@@ -276,7 +292,21 @@ mod platform {
                     self.d3d11_ctx
                         .CopyResource(&inset_s.d3d11_flutter, &inset_s.d3d11_from_dx12);
                 }
+                // Wait for the VRAM-to-VRAM CopyResource to finish on the GPU before
+                // handing the legacy DXGI shared handle to Flutter's separate ANGLE
+                // D3D11 device. Zero bytes cross PCIe and this eliminates stale/blank
+                // frame flicker on view switches and resolution transitions.
+                if self.d3d11_ctx4.Signal(&self.d3d11_fence, copy_fv).is_err() {
+                    return false;
+                }
                 self.d3d11_ctx.Flush();
+                if self
+                    .d3d11_fence
+                    .SetEventOnCompletion(copy_fv, self.copy_event)
+                    .is_ok()
+                {
+                    let _ = WaitForSingleObject(self.copy_event, 2000);
+                }
             }
             true
         }
@@ -561,6 +591,8 @@ pub(crate) struct GpuPresenter {
     main_w: u32,
     main_h: u32,
     main_slots: Option<[SharedSurface; 2]>,
+    retired_main_slots: Option<[SharedSurface; 2]>,
+    retired_frames: u8,
     inset_slots: [SharedSurface; 2],
     slot: usize,
     pub(crate) last_main_handle: usize,
@@ -682,6 +714,8 @@ impl GpuPresenter {
             main_w: 0,
             main_h: 0,
             main_slots: None,
+            retired_main_slots: None,
+            retired_frames: 0,
             inset_slots: [inset0, inset1],
             slot: 0,
             last_main_handle: 0,
@@ -711,17 +745,16 @@ impl GpuPresenter {
         if self.main_w == w && self.main_h == h && self.main_slots.is_some() {
             return true;
         }
-        if self.main_slots.is_some() {
-            // Drain pending GPU work before releasing the previous shared surfaces on resize.
-            device.poll(gpu::Maintain::Wait);
-        }
         let Some(s0) = self.backend.create_surface(device, w, h) else {
             return false;
         };
         let Some(s1) = self.backend.create_surface(device, w, h) else {
             return false;
         };
-        self.main_slots = Some([s0, s1]);
+        // Keep the previous shared surfaces alive for a few frames until the new
+        // surfaces have been presented to Flutter, preventing mid-resize blank flickers.
+        self.retired_main_slots = self.main_slots.replace([s0, s1]);
+        self.retired_frames = 3;
         self.main_w = w;
         self.main_h = h;
         true
@@ -1025,6 +1058,12 @@ impl GpuPresenter {
         self.last_h = self.main_h;
         self.last_has_inset = copy_inset;
         self.slot ^= 1;
+        if self.retired_frames > 0 {
+            self.retired_frames -= 1;
+            if self.retired_frames == 0 {
+                self.retired_main_slots = None;
+            }
+        }
         true
     }
 }

@@ -2,8 +2,10 @@
 use crate::program::Setup;
 use std::fmt::Write;
 
+mod showcase;
+
 /// slug, Chinese title, operation, expected diagnostic, purpose.
-pub const CATALOG: [(&str, &str, &str, &str, &str); 22] = [
+pub const CATALOG: [(&str, &str, &str, &str, &str); 26] = [
     (
         "rotor",
         "离心叶轮",
@@ -158,8 +160,49 @@ pub const CATALOG: [(&str, &str, &str, &str, &str); 22] = [
         "clear",
         "球刀沿变半径曲线分层加工，双转轴连续插补并补偿刀尖位置",
     ),
+    (
+        "spiral-shaft",
+        "跨肩螺旋轴",
+        "CAD · 连续五轴",
+        "clear",
+        "黄铜圆料分层铣出四级轴肩和六孔法兰，两条螺旋槽从端面绕入轴身",
+    ),
+    (
+        "barrel-cam",
+        "双波鼓形凸轮",
+        "CAD · 连续五轴",
+        "clear",
+        "铝合金轮毂、双排安装孔和沉台，球刀沿鼓面连续铣出两条闭合波形槽",
+    ),
+    (
+        "fluted-crown",
+        "六瓣弧槽冠轮",
+        "CAD · 连续五轴",
+        "clear",
+        "由整块黄铜铣出六片曲叶、轮毂和孔组，逐瓣从顶面翻到外缘切出弧槽",
+    ),
+    (
+        "twist-blisk",
+        "十二叶整体涡轮盘",
+        "CAD · 双面五轴",
+        "clear",
+        "整坯先铣背部轴颈，翻面后加工轮毂和八个沉孔，再沿叶片两侧联动铣出十二条贯通流道",
+    ),
 ];
+pub fn rotary_reference(id: usize) -> Option<&'static [u8]> {
+    match id {
+        22 => Some(include_bytes!("../../cad/models/spiral-shaft/target.stl")),
+        23 => Some(include_bytes!("../../cad/models/barrel-cam/target.stl")),
+        24 => Some(include_bytes!("../../cad/models/fluted-crown/target.stl")),
+        25 => Some(include_bytes!("../../cad/models/twist-blisk/target.stl")),
+        _ => None,
+    }
+}
+
 pub fn example(id: usize) -> (Setup, String) {
+    if (22..=25).contains(&id) {
+        return showcase::program(id);
+    }
     if id == 21 {
         return cam_track();
     }

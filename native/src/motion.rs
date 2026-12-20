@@ -7,6 +7,9 @@ pub(crate) fn timeline(p: &Program, source: &str) -> Value {
     // start/end, source lines, bit mask (A=1 C=2), feed flag, signed travel.
     type Run = (f64, f64, usize, usize, u8, u8, f64, f64);
     let mut runs: Vec<Run> = Vec::new();
+    // Keep signed deltas for existing projects. A full rocking cycle can
+    // have zero net tilt, so also expose extrema and total C travel.
+    let mut ranges: Vec<[f64; 3]> = Vec::new();
     let mut seconds = [0.; 4];
     let mut joint = 0;
     let mut phases = Vec::new();
@@ -87,10 +90,15 @@ pub(crate) fn timeline(p: &Program, source: &str) -> Value {
             r.7 += dc;
         } else {
             runs.push((m.start, m.end, m.line, m.line, mask, mode, da, dc));
+            ranges.push([m.from.a as f64, m.from.a as f64, 0.]);
         }
+        let range = ranges.last_mut().unwrap();
+        range[0] = range[0].min(m.to.a as f64);
+        range[1] = range[1].max(m.to.a as f64);
+        range[2] += dc.abs();
         active = true;
     }
-    json!({"runs":runs,"seconds":seconds,"phases":phases,"joint_segments":joint})
+    json!({"runs":runs,"ranges":ranges,"seconds":seconds,"phases":phases,"joint_segments":joint})
 }
 
 // Differentiate the same A(C(p+offset)) transform used by Setup::fixture.

@@ -177,12 +177,16 @@ impl Simulation {
             if !full {
                 self.base = Some(self.stock.clone())
             }
-            let attempt = self.stock.execute(&self.setup, &m, point).and_then(|()| {
-                if full && m.kind == FLIP_X {
-                    self.stock.flip_x(&self.setup)?
-                }
-                Ok(())
-            });
+            let next = &self.program.moves[self.next + 1..];
+            let attempt = self
+                .stock
+                .execute_feed(&self.setup, &m, point, next)
+                .and_then(|()| {
+                    if full && m.kind == FLIP_X {
+                        self.stock.flip_x(&self.setup)?
+                    }
+                    Ok(())
+                });
             if let Err(mut reason) = attempt {
                 // Find a non-intersecting prefix, then commit it once. No motion past this time.
                 if self.base.is_none() {
@@ -193,7 +197,7 @@ impl Simulation {
                 for _ in 0..22 {
                     let mid = 0.5 * (lo + hi);
                     let p = m.sample(mid, self.setup.accel).0;
-                    match self.stock.clone().execute(&self.setup, &m, p) {
+                    match self.stock.clone().execute_feed(&self.setup, &m, p, next) {
                         Ok(()) => lo = mid,
                         Err(s) => {
                             hi = mid;
@@ -203,7 +207,7 @@ impl Simulation {
                 }
                 time = lo;
                 point = m.sample(lo, self.setup.accel).0;
-                let _ = self.stock.execute(&self.setup, &m, point);
+                let _ = self.stock.execute_feed(&self.setup, &m, point, next);
                 self.blocked = Some(Alarm {
                     line: m.line,
                     reason,

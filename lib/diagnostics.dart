@@ -137,8 +137,14 @@ class _SampleLibraryState extends State<SampleLibrary> {
 
   @override
   Widget build(BuildContext context) {
-    final ids = [
+    // Keep the engine's catalog IDs for commands and verification results.
+    final order = [
+      ...rotaryExampleIds.where((i) => i < widget.cases.length),
       for (int i = 0; i < widget.cases.length; i++)
+        if (!rotaryExampleIds.contains(i)) i,
+    ];
+    final ids = [
+      for (final i in order)
         if (filter == 0 ||
             (filter == 3
                 ? (widget.cases[i][2] as String).startsWith('CAD')
@@ -289,6 +295,26 @@ class _SampleLibraryState extends State<SampleLibrary> {
                                   entry = widget.cases[id],
                                   res = results?[id];
                               final expected = entry[3] as String;
+                              String caption() {
+                                if (res != null) {
+                                  final status = res['ok'] ? '符合预期' : '结果异常';
+                                  final detail = res['cad'] != null
+                                      ? '${res['cad']['gauges']} 个测点'
+                                      : outcome(res['actual']);
+                                  return '$status · $detail';
+                                }
+                                if (id == bliskId) {
+                                  return '双面 · 12 条流道 · 4 把刀';
+                                }
+                                if (rotaryExampleIds.contains(id)) {
+                                  return '4 把刀 · 3 次换刀';
+                                }
+                                if (entry[2].toString().startsWith('CAD')) {
+                                  return 'STEP 测点  /  多刀加工';
+                                }
+                                return '预期 · ${outcome(expected)}';
+                              }
+
                               final tone = res == null
                                   ? expected == 'clear'
                                         ? muted
@@ -321,9 +347,7 @@ class _SampleLibraryState extends State<SampleLibrary> {
                                               height: cad ? 188 : 137,
                                               fit: BoxFit.cover,
                                             ),
-                                            if (entry[2].toString().startsWith(
-                                              'CAD',
-                                            ))
+                                            if (id >= 16 && id <= 20)
                                               Positioned(
                                                 right: 8,
                                                 top: 7,
@@ -461,22 +485,18 @@ class _SampleLibraryState extends State<SampleLibrary> {
                                                 color: tone,
                                               ),
                                               const SizedBox(width: 5),
-                                              Text(
-                                                res == null
-                                                    ? entry[2]
-                                                              .toString()
-                                                              .startsWith('CAD')
-                                                          ? 'STEP 测点  /  多刀加工'
-                                                          : '预期 · ${outcome(expected)}'
-                                                    : res['cad'] != null
-                                                    ? '${res['ok'] ? '符合预期' : '结果异常'} · ${res['cad']['gauges']} 个测点'
-                                                    : '${res['ok'] ? '符合预期' : '结果异常'} · ${outcome(res['actual'])}',
-                                                style: label(
-                                                  color: tone,
-                                                  size: 11,
+                                              Expanded(
+                                                child: Text(
+                                                  caption(),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: label(
+                                                    color: tone,
+                                                    size: 11,
+                                                  ),
                                                 ),
                                               ),
-                                              const Spacer(),
                                               const Icon(
                                                 Icons.arrow_outward,
                                                 size: 15,
@@ -1419,8 +1439,16 @@ class ReportDialog extends StatelessWidget {
               color: transfer['passed'] ? aqua : amber,
             ),
           ]),
-        if (rotary != null)
+        if (rotary != null && rotary['moving'] != 0)
           block('刀轴运动', [
+            if (rotary['a_range_deg'] case [final num lo, final num hi]) ...[
+              metric('实切联动 · A 摆角', '${numText(lo, 2)}°–${numText(hi, 2)}°'),
+              metric('实切联动 · C 累计', '${numText(rotary['c_travel_deg'], 2)}°'),
+              metric(
+                '实切联动时长',
+                '${numText(rotary['engaged_segment_seconds'], 2)} s',
+              ),
+            ],
             metric('变角进给', '${rotary['moving']} 段'),
             metric('A / C 与直线轴同时进给', '${rotary['simultaneous']} 段'),
             if (rotary['engaged_segments'] != null) ...[

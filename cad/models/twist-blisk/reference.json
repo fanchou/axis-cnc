@@ -1,0 +1,9 @@
+{
+  "slug": "twist-blisk",
+  "volume_mm3": 143023.65625,
+  "triangles": 106026,
+  "step_valid": true,
+  "solids": 1,
+  "passages": 12,
+  "bolt_circle_mm": 32
+}

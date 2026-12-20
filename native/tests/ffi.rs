@@ -5,6 +5,39 @@ use std::{ffi::CStr, path::Path};
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn nc_verification_reports_rotary_travel_only_during_material_removal() {
+    let ptr = cnc_create();
+    assert!(!ptr.is_null());
+    let run = |v: Value| {
+        let bytes = serde_json::to_vec(&v).unwrap();
+        let p = unsafe { CStr::from_ptr(cnc_command(ptr, bytes.as_ptr(), bytes.len()).cast()) };
+        serde_json::from_slice::<Value>(p.to_bytes()).unwrap()
+    };
+    let job = run(json!({"op":"example", "id":23}));
+    assert!(job["model"].is_array() && job["design"] == true);
+    let v = run(json!({"op":"verify"}));
+    assert!(v["alarm"].is_null());
+    let ac = &v["rotary"];
+    assert!(ac["joint_removed_mm3"].as_f64().unwrap_or_default() > 5000.);
+    assert_eq!(ac["a_range_deg"], json!([54., 90.]));
+    // Both closed tracks recut the entry near the seam. Travel without
+    // fresh chips must be excluded from the 720 degrees programmed.
+    assert!((719.0..720.0).contains(&ac["c_travel_deg"].as_f64().unwrap()));
+    assert_eq!(job["timeline"]["ranges"][1], json!([54., 90., 360.]));
+    let air = run(
+        json!({"op":"load","setup":job["setup"],"code":"S6000 M3\nG1 X2 Y2 Z12 A20 C35 F900\nM30"}),
+    );
+    assert!(air.get("error").is_none());
+    let v = run(json!({"op":"verify"}));
+    assert!(v["alarm"].is_null());
+    assert_eq!(v["rotary"]["engaged_segments"], 0);
+    assert!(v["rotary"]["a_range_deg"].is_null());
+    assert_eq!(v["rotary"]["c_travel_deg"], 0.0);
+    unsafe { cnc_destroy(ptr) };
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn carousel_frames_and_telemetry_follow_the_same_exchange() {
     let ptr = cnc_create();
     assert!(!ptr.is_null());
@@ -56,7 +89,34 @@ fn carousel_frames_and_telemetry_follow_the_same_exchange() {
                 > 16000
         );
     }
-    assert!(frame(4, 5).1 == b);
+    // Some MSAA adapters vary slightly even on back-to-back renders of a
+    // stationary tool pocket. Require exact replay of the machine state and
+    // measure the local render noise separately, bounded below 0.05% of channels.
+    let (replayed, image) = frame(4, 5);
+    for i in 0..free.len() {
+        if !matches!(i, 21 | 30 | 31) {
+            // Dirty tiles and wall-clock timings.
+            assert_eq!(replayed[i], free[i], "telemetry channel {i}");
+        }
+    }
+    if image != b {
+        let error = |x: &[u8], y: &[u8]| {
+            x.iter()
+                .zip(y)
+                .map(|(u, v)| u.abs_diff(*v) as usize)
+                .sum::<usize>()
+        };
+        let mut noise = 0;
+        for _ in 0..6 {
+            noise = noise.max(error(&image, &frame(4, 5).1));
+        }
+        let changed = image.iter().zip(&b).filter(|(u, v)| u != v).count();
+        let delta = error(&image, &b);
+        assert!(
+            noise > 0 && changed * 2048 < b.len() && delta * 512 < b.len(),
+            "rewind differs in {changed} channels, total error {delta}, stationary noise {noise}"
+        );
+    }
     unsafe { cnc_destroy(ptr) };
 }
 

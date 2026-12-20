@@ -66,6 +66,7 @@ class _JobEditorState extends State<JobEditor> {
       t['taper'] ??= 0.0;
     }
   }
+
   @override
   void dispose() {
     text.dispose();
@@ -257,6 +258,13 @@ class _JobEditorState extends State<JobEditor> {
               onSelected: (v) =>
                   setState(() => setup['drive']['full_tilt'] = v),
             ),
+            if (setup['bonded'] == true && setup['drive']['full_tilt'] == true)
+              FilterChip(
+                label: const Text('增高座  +26 mm'),
+                selected: setup['drive']['riser_26'] == true,
+                onSelected: (v) =>
+                    setState(() => setup['drive']['riser_26'] = v),
+              ),
             if (setup['bonded'] != true &&
                 !setup['round'] &&
                 !(widget.custom && retain))
@@ -295,7 +303,9 @@ class _JobEditorState extends State<JobEditor> {
             field(setup['drive'], 'pockets', '刀库位数 (8–16)', integer: true),
           ],
         ),
-        info('交接时间不含退刀与返回。8–16 位圆盘刀库依次接刀、转位、装刀，低于机构最短时间的设置会自动延长。功率与扭矩限值用于估算负载预警。'),
+        info(
+          '交接时间不含退刀与返回。8–16 位圆盘刀库依次接刀、转位、装刀，低于机构最短时间的设置会自动延长。功率与扭矩限值用于估算负载预警。',
+        ),
         section('目标上表面公差'),
         Wrap(
           spacing: 14,

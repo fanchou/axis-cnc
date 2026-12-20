@@ -228,6 +228,8 @@ impl Tool {
 pub struct Drive {
     /// Optional long-travel trunnion and raised carrier. Never inferred from NC.
     pub full_tilt: bool,
+    /// 26 mm spacer on the long-travel bonded fixture, below the contact face.
+    pub riser_26: bool,
     pub a_deg_s: f32,
     pub c_deg_s: f32,
     pub rpm_per_second: f32,
@@ -240,6 +242,7 @@ impl Default for Drive {
     fn default() -> Self {
         Self {
             full_tilt: false,
+            riser_26: false,
             a_deg_s: 90.,
             c_deg_s: 90.,
             rpm_per_second: 4800.,
@@ -423,7 +426,9 @@ impl Setup {
     // Plate top is 0 in the machine model. The A axis pivots at -27.
     pub fn lift(&self) -> f32 {
         if self.bonded {
-            if self.drive.full_tilt {
+            if self.drive.full_tilt && self.drive.riser_26 {
+                36.
+            } else if self.drive.full_tilt {
                 10.
             } else {
                 6.
@@ -498,7 +503,9 @@ impl Setup {
         )
     }
     pub fn workholding(&self) -> &'static str {
-        if self.bonded {
+        if self.bonded && self.drive.full_tilt && self.drive.riser_26 {
+            "增高粘接底板"
+        } else if self.bonded {
             "粘接底板"
         } else if self.jaw <= 0. {
             "未夹持"

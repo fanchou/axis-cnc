@@ -538,6 +538,8 @@ pub(crate) fn rotary(sim: &Simulation) -> Value {
     let mut engaged = 0usize;
     let mut removed = 0.;
     let mut engaged_time = 0.;
+    let mut a_range: Option<[f32; 2]> = None;
+    let mut c_travel = 0.;
     let mut peak = 0.;
     let mut at = Value::Null;
     let mut high = 0.;
@@ -557,6 +559,10 @@ pub(crate) fn rotary(sim: &Simulation) -> Value {
                 engaged += 1;
                 removed += delta;
                 engaged_time += m.end - m.start;
+                let angles = a_range.get_or_insert([m.from.a; 2]);
+                angles[0] = angles[0].min(m.from.a).min(m.to.a);
+                angles[1] = angles[1].max(m.from.a).max(m.to.a);
+                c_travel += (f64::from(m.to.c) - f64::from(m.from.c)).abs();
                 if delta > peak {
                     peak = delta;
                     at = json!({"line":m.line,"start":m.start,"end":m.end,"mm3":delta});
@@ -571,6 +577,7 @@ pub(crate) fn rotary(sim: &Simulation) -> Value {
         }
     }
     json!({"moving":moving,"simultaneous":simultaneous,"joint_removed_mm3":removed,
+        "a_range_deg":a_range,"c_travel_deg":c_travel,
         "engaged_segments":engaged,"engaged_segment_seconds":engaged_time,"peak":at,"wrap_mm":high,"line":line})
 }
 
@@ -585,7 +592,9 @@ pub(crate) fn complete(
 ) {
     let start = std::time::Instant::now();
     out["qualified"] = json!(false);
-    out["rotary"] = rotary(sim);
+    if out["rotary"].is_null() {
+        out["rotary"] = rotary(sim);
+    }
     if sim.blocked.is_some() || sim.next != sim.program.moves.len() {
         return;
     }

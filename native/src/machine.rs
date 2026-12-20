@@ -40,6 +40,7 @@ const SIDE: f32 = 447.;
 const REAR: f32 = 372.;
 const X_HALF: f32 = 128.;
 const Y_HALF: f32 = 111.;
+const DECK_DROP: f32 = 34.;
 const ARM_BASE: f32 = 216.;
 const ARM_TOP: f32 = 366.;
 pub const COUNT: usize = crate::magazine::COUNT;
@@ -63,7 +64,7 @@ impl Pose {
         };
         let ycover = |edge: f32, side: f32| {
             section(
-                vec3(0., edge, -181.),
+                vec3(0., edge, -181. - DECK_DROP),
                 vec3(1., (y + side * Y_HALF - edge) / 250., 1.),
             )
         };
@@ -110,12 +111,22 @@ pub fn base() -> Mesh {
         GRAPHITE,
     );
     m.casting(vec3(0., 26., -382.), vec3(1076., 860., 155.), 15., GRAPHITE);
-    m.casting(vec3(0., 24., -267.), vec3(1034., 846., 98.), 9., SLATE);
-    m.casting(vec3(0., 344., -182.), vec3(896., 42., 117.), 3., PLATE);
+    m.casting(vec3(0., 24., -284.), vec3(1034., 846., 64.), 9., SLATE);
+    m.casting(vec3(0., 344., -199.), vec3(896., 42., 151.), 3., PLATE);
     for x in [-WAY_X, WAY_X] {
-        m.casting(vec3(x, -24., -211.), vec3(106., 735., 19.), 2., BED);
+        m.casting(
+            vec3(x, -24., -211. - DECK_DROP),
+            vec3(106., 735., 19.),
+            2.,
+            BED,
+        );
         for dx in [-29., 29.] {
-            m.casting(vec3(x + dx, -24., -195.), vec3(21., 730., 14.), 1.4, STEEL);
+            m.casting(
+                vec3(x + dx, -24., -195. - DECK_DROP),
+                vec3(21., 730., 14.),
+                1.4,
+                STEEL,
+            );
         }
     }
     for s in [-1., 1.] {
@@ -139,7 +150,12 @@ pub fn base() -> Mesh {
                 m.casting(Vec3::ZERO, vec3(12., 728., 133.), 2., INOX);
             },
         );
-        m.casting(vec3(308. * s, -34., -181.), vec3(14., 718., 75.), 2., PLATE);
+        m.casting(
+            vec3(308. * s, -34., -198.),
+            vec3(14., 718., 109.),
+            2.,
+            PLATE,
+        );
     }
     m
 }
@@ -149,20 +165,33 @@ pub fn base() -> Mesh {
 pub fn carriage() -> Mesh {
     let mut m = Mesh::default();
     m.casting(
-        vec3(0., 0., -178.),
+        vec3(0., 0., -178. - DECK_DROP),
         vec3(593., Y_HALF * 2., 34.),
         4.,
         GRAPHITE,
     );
-    m.casting(vec3(0., -109., -176.), vec3(572., 6., 22.), 1.8, INOX);
+    m.casting(
+        vec3(0., -109., -176. - DECK_DROP),
+        vec3(572., 6., 22.),
+        1.8,
+        INOX,
+    );
     for s in [-1., 1.] {
         m.at(Mat4::from_scale(vec3(s, 1., 1.)), |m| {
             for x in [196., 254.] {
                 for y in [-66., 66.] {
-                    m.casting(vec3(x, y, -188.), vec3(49., 65., 15.), 1.5, BLACK);
+                    m.casting(
+                        vec3(x, y, -188. - DECK_DROP),
+                        vec3(49., 65., 15.),
+                        1.5,
+                        BLACK,
+                    );
                 }
             }
-            m.casting(vec3(235., 0., -149.), vec3(125., 211., 26.), 6., SLATE);
+            // Stepped riser pedestals keep the A-axis trunnion clear of the
+            // lowered carriage deck and Y way covers through full ±90° tilt.
+            m.casting(vec3(235., 0., -184.), vec3(131., 215., 24.), 4., GRAPHITE);
+            m.casting(vec3(235., 0., -155.), vec3(125., 211., 38.), 6., SLATE);
             m.casting(vec3(235., 0., -135.), vec3(119., 205., 6.), 1.5, STEEL);
             // The two machined cheeks flank a rolled, splash-tight motor
             // housing. Keep its crown under Z=53 in the support envelope.
@@ -507,4 +536,46 @@ pub fn head() -> Mesh {
         );
     }
     m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trunnion_clears_carriage_and_y_covers_across_full_tilt() {
+        let pivot = Vec3::NEG_Z * PIVOT_DEPTH;
+        let moving = cradle();
+        let platter = table();
+        let mut min_z = f32::INFINITY;
+        for deg in -90..=90 {
+            let rot = Mat4::from_translation(pivot)
+                * Mat4::from_rotation_x((deg as f32).to_radians())
+                * Mat4::from_translation(-pivot);
+            for v in moving.vertices.iter().chain(platter.vertices.iter()) {
+                let p = rot.transform_point3(v.pos());
+                min_z = min_z.min(p.z);
+            }
+        }
+        let saddle = carriage();
+        let deck_top = saddle
+            .vertices
+            .iter()
+            .filter(|v| v.pos().x.abs() < 150.)
+            .map(|v| v.pos().z)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let cover_top = y_cover()
+            .vertices
+            .iter()
+            .map(|v| v.pos().z - 181. - DECK_DROP)
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            min_z - deck_top >= 18.,
+            "trunnion min_z={min_z:.2} too close to carriage deck_top={deck_top:.2}"
+        );
+        assert!(
+            min_z - cover_top >= 18.,
+            "trunnion min_z={min_z:.2} too close to y_cover top={cover_top:.2}"
+        );
+    }
 }

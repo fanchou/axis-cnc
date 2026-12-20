@@ -134,7 +134,12 @@ class _SimulatorState extends State<Simulator>
   final playbackFocus = FocusNode(debugLabel: 'AXIS playback');
   final frameNotifier = ValueNotifier<Frame?>(null);
   final scrubTimeNotifier = ValueNotifier<double>(0.0);
-  final programKeyNotifier = ValueNotifier<(int, int, bool, int)>((0, 0, false, 0));
+  final programKeyNotifier = ValueNotifier<(int, int, bool, int)>((
+    0,
+    0,
+    false,
+    0,
+  ));
   final telemetryNotifier = ValueNotifier<List<double>>(List.filled(32, 0.0));
   double _lastTelemetryTime = -1;
   int _lastTelemetryLine = -1;
@@ -167,6 +172,7 @@ class _SimulatorState extends State<Simulator>
       }
     }
   }
+
   Job? job;
   Job? beforeRest;
   Json? report, probe, basePoint;
@@ -213,6 +219,16 @@ class _SimulatorState extends State<Simulator>
       : !auto && !machine && pitch < 0
       ? '实料底视'
       : '工位';
+  // Keep the viewpoint on the outgoing side of the cut. The tool and table
+  // follow the simulated pose, with no camera orbit around the C axis.
+  void rotaryView() {
+    wide = cabin = follow = auto = false;
+    final blisk = job?.isBlisk ?? false;
+    yaw = blisk ? .48 : -.82;
+    pitch = blisk ? .38 : .34;
+    zoom = blisk ? .82 : .58;
+  }
+
   void view(String mode) => change(() {
     previewing = fixtureOnly = false;
     zoom = 1;
@@ -240,6 +256,7 @@ class _SimulatorState extends State<Simulator>
     } else {
       auto = true;
       if (mode == '工位') {
+        if (job?.isRotaryExample == true) rotaryView();
         showTool = true;
         machine = true;
       }
@@ -263,7 +280,9 @@ class _SimulatorState extends State<Simulator>
   bool observeChanges = true;
   ToolExchange? replay;
   AxisRun? axisReplay;
-  RotaryMode rotaryMode = RotaryMode.highlights;
+  RotaryMode? rotaryChoice;
+  RotaryMode get rotaryMode =>
+      rotaryChoice ?? job?.defaultRotaryMode ?? RotaryMode.highlights;
   bool playing = false,
       auto = true,
       trace = true,
@@ -344,7 +363,7 @@ class _SimulatorState extends State<Simulator>
         if (doorPhase == 0 &&
             playing &&
             (time >= total || frame?.alarm != null)) {
-          time = 0;
+          positionAt(0);
         }
         render();
         return;
@@ -368,6 +387,7 @@ class _SimulatorState extends State<Simulator>
         speed,
         observe: observe,
         rotary: effective,
+        focused: axisReplay != null,
       );
       if (axisReplay != null && time >= axisReplay!.end) {
         time = axisReplay!.end;
@@ -380,7 +400,7 @@ class _SimulatorState extends State<Simulator>
         setState(() => playing = false);
       }
       if (time >= total) {
-        time = total;
+        positionAt(total);
         setState(() => playing = false);
       }
       render();
@@ -400,7 +420,7 @@ class _SimulatorState extends State<Simulator>
         if (mounted && job != null) library(parts: true);
       });
     } else {
-      example(21, autoPlay: true);
+      example(rotaryExampleIds.first, autoPlay: true);
     }
   }
 
@@ -495,14 +515,16 @@ class _SimulatorState extends State<Simulator>
     final (w, h) = (inMotion || camera) && !measuring && !heat && !rawStock
         ? sampling.motionSize(width, height)
         : (width, height);
+    final transfer =
+        job!.isRotaryExample && machine && job!.exchange(time) != null;
     wanted = (
       w,
       h,
       time,
       yaw,
       pitch,
-      zoom,
-      (auto ? 1 : 0) |
+      transfer && !auto ? 1.0 : zoom,
+      (auto || transfer ? 1 : 0) |
           (sampling.live(width, height) && !rawStock && !measuring && !heat
               ? ViewSampling.liveFlag
               : 0) |
@@ -546,12 +568,39 @@ class _SimulatorState extends State<Simulator>
     render(camera: camera);
   }
 
+  // This camera renders the machined stock at M30. The CAD preview uses
+  // a separate flag and must never replace the simulated workpiece here.
+  void positionAt(double seconds) {
+    final wasDone = time >= total;
+    time = seconds.clamp(0, total);
+    if (job?.isRotaryExample != true || !job!.hasTarget) return;
+    if (time >= total) {
+      previewing = fixtureOnly = false;
+      machine = showTool = trace = heat = false;
+      wide = cabin = follow = auto = measuring = false;
+      yaw = .76;
+      pitch = job!.isBlisk
+          ? .83
+          : job!.exampleId == 24
+          ? .78
+          : .53;
+      zoom = job!.isBlisk
+          ? 1.20
+          : job!.exampleId == 24
+          ? 1.19
+          : 1.04;
+    } else if (wasDone) {
+      machine = showTool = true;
+      rotaryView();
+    }
+  }
+
   void seek(double x) => change(() {
     exitPreview();
     closeInspection();
     probe = null;
     basePoint = null;
-    time = x.clamp(0, total);
+    positionAt(x);
     if (job?.exchange(time) != replay) replay = null;
     axisReplay = null;
     playing = false;
@@ -575,7 +624,7 @@ class _SimulatorState extends State<Simulator>
       machine = true;
     }
     if (!playing && doorPhase == 0 && (time >= total || frame?.alarm != null)) {
-      time = 0;
+      positionAt(0);
     }
     playing = !playing;
     if (playing) {
@@ -684,6 +733,10 @@ class _SimulatorState extends State<Simulator>
       heat = false;
       rawStock = false;
       trace = !autoPlay;
+      if (j.isRotaryExample) {
+        rotaryView();
+        trace = false;
+      }
     });
   }
 
@@ -762,9 +815,12 @@ class _SimulatorState extends State<Simulator>
           Job(
             data,
             control ? '错刀对照 · ${data["control"]}' : data['catalog'][id][1],
+            exampleId: id,
           ),
-          autoPlay: autoPlay,
-          rate: id == 21
+          autoPlay: autoPlay || rotaryExampleIds.contains(id),
+          rate: rotaryExampleIds.contains(id)
+              ? 64
+              : id == 21
               ? 2
               : id == 0
               ? 32
@@ -1367,6 +1423,17 @@ class _SimulatorState extends State<Simulator>
           builder: (context, currentFrame, _) => Stack(
             fit: StackFit.expand,
             children: [
+              // Keep the main 3D GPU Texture mounted in one stable tree slot so
+              // switching between CAD target, fixture inspection, and machining
+              // views never unmounts or blanks the external texture surface.
+              if (error == null && currentFrame != null)
+                Positioned.fill(
+                  child: surfaceView(
+                    currentFrame,
+                    false,
+                    mainTextureId: engine.mainTextureId,
+                  ),
+                ),
               Listener(
                 onPointerSignal: scroll,
                 child: GestureDetector(
@@ -1387,6 +1454,7 @@ class _SimulatorState extends State<Simulator>
                           seating: seating,
                           contacts: contacts,
                           mainTextureId: engine.mainTextureId,
+                          showSurface: false,
                         )
                       : previewing
                       ? DesignView(
@@ -1394,6 +1462,7 @@ class _SimulatorState extends State<Simulator>
                           frame: currentFrame,
                           error: error,
                           mainTextureId: engine.mainTextureId,
+                          showSurface: false,
                         )
                       : MachiningView(
                           job: job!,
@@ -1410,6 +1479,7 @@ class _SimulatorState extends State<Simulator>
                           error: error,
                           mainTextureId: engine.mainTextureId,
                           detailTextureId: engine.detailTextureId,
+                          showSurface: false,
                           onTop: () => view('俯视'),
                           onDetail: toggleDetail,
                         ),
@@ -1530,7 +1600,7 @@ class _SimulatorState extends State<Simulator>
         child: Row(
           children: [
             Icon(icon, size: 17),
-            if (MediaQuery.sizeOf(context).width >= 910) ...[
+            if (MediaQuery.sizeOf(context).width >= 1070) ...[
               const SizedBox(width: 6),
               Text(text, style: label(bold: true)),
             ],
@@ -1544,7 +1614,7 @@ class _SimulatorState extends State<Simulator>
   Widget get divider =>
       const VerticalDivider(width: 18, indent: 13, endIndent: 13, color: line);
   Widget toolbar(double w) {
-    final small = w < 1110;
+    final small = w < 1190;
     return Container(
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1555,7 +1625,7 @@ class _SimulatorState extends State<Simulator>
       child: Row(
         children: [
           const Icon(Icons.change_history_rounded, size: 29, color: accent),
-          if (w >= 890) ...[
+          if (w >= 1050) ...[
             const SizedBox(width: 7),
             Text(
               'AXIS',
@@ -1565,7 +1635,7 @@ class _SimulatorState extends State<Simulator>
               ).copyWith(letterSpacing: 1.5, fontStyle: FontStyle.italic),
             ),
           ],
-          if (w > 1190) ...[
+          if (w > 1340) ...[
             const SizedBox(width: 13),
             Text('五轴加工中心', style: label(size: 13, color: muted, bold: true)),
           ],
@@ -1607,7 +1677,7 @@ class _SimulatorState extends State<Simulator>
             '材质与装夹',
             configureStock,
             selected: fixtureOnly,
-            short: w < 700,
+            short: w < 810,
           ),
           action(Icons.tune, '加工设置', () => edit(1), short: small),
           const Spacer(),
@@ -1618,6 +1688,14 @@ class _SimulatorState extends State<Simulator>
               () => measuring ? reset() : view('测量'),
               short: small,
               selected: measuring,
+            ),
+          if (w >= 930 && job?.isRotaryExample == true && job!.hasTarget)
+            action(
+              Icons.inventory_2_outlined,
+              '查看成品',
+              () => seek(total),
+              short: w < 1190,
+              selected: !previewing && !machine && time >= total,
             ),
           if (w > 660)
             action(
@@ -1998,7 +2076,7 @@ class _SimulatorState extends State<Simulator>
             j,
             time,
             rotaryMode,
-            (v) => rotaryMode = v,
+            (v) => rotaryChoice = v,
             (r) => Navigator.pop(ctx, r),
           ),
         ),
@@ -2146,7 +2224,7 @@ class _SimulatorState extends State<Simulator>
                           closeInspection();
                           probe = null;
                           basePoint = null;
-                          time = v.clamp(0, total);
+                          positionAt(v);
                           if (job?.exchange(time) != replay) replay = null;
                           axisReplay = null;
                           playing = false;
@@ -2421,11 +2499,14 @@ class _SimulatorState extends State<Simulator>
                             SizedBox(
                               width: (w * .198).clamp(243, 355),
                               child: RepaintBoundary(
-                                child: ValueListenableBuilder<(int, int, bool, int)>(
-                                  valueListenable: programKeyNotifier,
-                                  builder: (_, _, _) =>
-                                      ProgramPanel(job!, d, seek, edit),
-                                ),
+                                child:
+                                    ValueListenableBuilder<
+                                      (int, int, bool, int)
+                                    >(
+                                      valueListenable: programKeyNotifier,
+                                      builder: (_, _, _) =>
+                                          ProgramPanel(job!, d, seek, edit),
+                                    ),
                               ),
                             ),
                             const VerticalDivider(width: 1, color: line),

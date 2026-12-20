@@ -1,5 +1,6 @@
 //! Copy-on-write tiles of vertical solid intervals. Multiple intervals per ray
 //! allow lateral cuts and through holes. The same intervals drive STL and GPU meshes.
+mod breakout;
 use crate::{program::*, sweep::*};
 use glam::{vec2, Vec2};
 use smallvec::SmallVec;
@@ -513,7 +514,8 @@ impl Stock {
                             continue;
                         }
                         let c = &mut Arc::make_mut(tile_arc)[index];
-                        if tracking && !undo.iter().any(|&(ux, uy, _)| ux == x && uy == y) {
+                        // Each sub-sweep logs its own state. Reverse rollback restores the original.
+                        if tracking {
                             undo.push((x, y, c.clone()));
                         }
                         let before_raised = c.iter().filter(|a| a.lo > floor_eps).count();
@@ -1151,6 +1153,19 @@ impl Stock {
 
     /// A rejected sweep never modifies the stock, including a rejected rapid or holder hit.
     pub fn execute(&mut self, s: &Setup, m: &Motion, to: Point) -> Result<(), String> {
+        self.execute_feed(s, m, to, &[])
+    }
+
+    pub(crate) fn execute_feed(
+        &mut self,
+        s: &Setup,
+        m: &Motion,
+        to: Point,
+        next: &[Motion],
+    ) -> Result<(), String> {
+        if m.kind == FLIP_X && crate::turnover::enabled(s) {
+            crate::turnover::check(self, s, m)?;
+        }
         let parts = bodies(s, m, to);
         mechanical(s, m.from, to, &parts, s.tools[m.tool].length)?;
         for (s, name) in &parts[1..] {
@@ -1218,8 +1233,8 @@ impl Stock {
                 let unseated = breakthrough
                     && undo.iter().any(|&(x, y, _)| self.cell(x, y).is_empty())
                     && crate::audit::support(self, s)["unsupported"] != 0;
-                if unseated || (self.raised > 0 && !self.has_load_path_undo(&undo)) {
-                    for (x, y, col) in undo {
+                if unseated || (self.raised > 0 && !self.supported_cut(&undo, m, t, next)) {
+                    for (x, y, col) in undo.into_iter().rev() {
                         let block = y / TILE * self.nx + x / TILE;
                         let index = y % TILE * TILE + x % TILE;
                         Arc::make_mut(&mut self.tiles[block])[index] = col;
@@ -1278,65 +1293,6 @@ impl Stock {
             return Err("毛坯没有可用的实体区间".into());
         }
         Ok(())
-    }
-    fn has_load_path_undo(&self, undo: &[(usize, usize, Column)]) -> bool {
-        let floor_eps = self.floor + 1e-5;
-        let near = |x: usize, y: usize| {
-            [
-                (x.wrapping_sub(1), y),
-                (x + 1, y),
-                (x, y.wrapping_sub(1)),
-                (x, y + 1),
-            ]
-        };
-        // Fast zero-allocation pass: check if every raised span in the changed
-        // columns and their 4-neighbors has a straight-ray load path to the seat.
-        let mut any_needs_bfs = false;
-        'fast: for &(cx, cy, _) in undo {
-            let candidates = [
-                (cx, cy),
-                (cx.wrapping_sub(1), cy),
-                (cx + 1, cy),
-                (cx, cy.wrapping_sub(1)),
-                (cx, cy + 1),
-            ];
-            for (x, y) in candidates {
-                for p in self.cell(x, y) {
-                    if p.lo <= floor_eps {
-                        continue;
-                    }
-                    let connected =
-                        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                            .into_iter()
-                            .any(|(dx, dy)| {
-                                let (mut a, mut b, mut span) = (x, y, *p);
-                                loop {
-                                    a = a.wrapping_add_signed(dx);
-                                    b = b.wrapping_add_signed(dy);
-                                    let Some(q) =
-                                        self.cell(a, b).iter().find(|q| span.overlap(**q) > 0.)
-                                    else {
-                                        return false;
-                                    };
-                                    if q.lo <= floor_eps {
-                                        return true;
-                                    }
-                                    span = *q;
-                                }
-                            });
-                    if !connected {
-                        any_needs_bfs = true;
-                        break 'fast;
-                    }
-                }
-            }
-        }
-        if !any_needs_bfs {
-            return true;
-        }
-        let coords: SmallVec<[(usize, usize); 16]> = undo.iter().map(|&(x, y, _)| (x, y)).collect();
-        let _ = near;
-        self.has_load_path(&coords)
     }
     /// Every new floating component must border a modified column. Starting
     /// there allows local validation without scanning the entire part on each cut.

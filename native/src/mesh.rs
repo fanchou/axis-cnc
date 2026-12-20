@@ -94,6 +94,12 @@ pub struct Vertex {
     mat: f32,
     ao: f32,
 }
+impl Vertex {
+    #[cfg(test)]
+    pub(crate) fn pos(&self) -> Vec3 {
+        Vec3::from_array(self.p)
+    }
+}
 #[derive(Default)]
 pub struct Mesh {
     pub vertices: Vec<Vertex>,
@@ -628,7 +634,19 @@ pub fn fixture(setup: &Setup) -> Mesh {
         let land = setup.lift() - 0.30;
         m.ring(0., 0.7, 0., 113., GRAPHITE);
         m.ring(0.7, 3.1, 0., 115., SLATE);
-        m.ring(3.8, land - 3.8, 0., 98.4, MILL_FINISH);
+        if setup.drive.full_tilt && setup.drive.riser_26 {
+            m.ring(3.8, 6.2, 0., 98.4, MILL_FINISH);
+            let r = if crate::turnover::enabled(setup) && setup.width <= 136. {
+                73.
+            } else {
+                92.
+            };
+            m.lathe(10., 2., 0., r + 4., r, STEEL, 128);
+            m.ring(12., land - 14., 0., r, SLATE);
+            m.lathe(land - 2., 2., 0., r, r - 2., MILL_FINISH, 128);
+        } else {
+            m.ring(3.8, land - 3.8, 0., 98.4, MILL_FINISH);
+        }
         for r in [99.4, 112.8] {
             m.ring(3.8, 0.04, r, r + 0.42, STEEL);
         }
@@ -885,10 +903,6 @@ pub fn stock_mesh(
                 stock.cell(x, y.wrapping_sub(1)),
                 stock.cell(x, y + 1),
             ];
-            let corners = surface
-                .as_ref()
-                .filter(|_| c.len() == 1)
-                .map(|s| s.corners(x, y));
             let offset = grid
                 .as_ref()
                 .map_or([contour::Offset::default(); 4], |g| g.cell(x, y));
@@ -897,13 +911,25 @@ pub fn stock_mesh(
                 let base = [p, p + dx, p + dx + dy, p + dy];
                 std::array::from_fn(|i| base[i] + offset[i].xy.extend(0.))
             };
-            for &span in c {
+            for (layer, &span) in c.iter().enumerate() {
+                let corners = surface.as_ref().map(|s| s.corners(x, y, layer, c.len()));
                 let diff = target.map_or(0., |tar| span.hi - tar.heights[y * stock.cols + x]);
                 if let (Some(patch), Some(ids)) = (&mut surface, corners) {
                     let points = points();
                     let mid = stock.center(x, y);
-                    patch.cap(&mut m, ids, points, mid.extend(span.hi), 1);
-                    patch.cap(&mut m, ids, points, mid.extend(span.lo), 0);
+                    let side = |z| finish::groove_normal(stock, x, y, z);
+                    let hi = if layer + 1 < c.len() {
+                        side(span.hi).filter(|n| n.z >= 0.)
+                    } else {
+                        None
+                    };
+                    let lo = if layer > 0 {
+                        side(span.lo).filter(|n| n.z <= 0.)
+                    } else {
+                        None
+                    };
+                    patch.cap(&mut m, ids, points, mid.extend(span.hi), 1, hi);
+                    patch.cap(&mut m, ids, points, mid.extend(span.lo), 0, lo);
                 } else if displaced {
                     // A fan preserves the measured centre even for an
                     // asymmetric corner cut very close to a sample.
@@ -1010,15 +1036,28 @@ pub fn stock_mesh(
                                         && upper - prev <= stock.step.max_element() * 1.35)
                                         .then(|| patch.normal(ids, usize::from(upper == span.hi)))
                                         .filter(|n| n.z.abs() > 0.35 && n.z.abs() < 0.9999);
-                                    for (q, off) in [
-                                        (a.with_z(la), u),
-                                        (a.with_z(ha), u),
-                                        (b.with_z(lb), v),
-                                        (b.with_z(hb), v),
+                                    let at_height = |z| {
+                                        if other.len() > 1
+                                            && upper - prev < stock.step.max_element() * 20.
+                                        {
+                                            finish::groove_normal(stock, x, y, z)
+                                                .filter(|n| n.dot(tangent) > 0.)
+                                                .or(slope)
+                                        } else {
+                                            slope
+                                        }
+                                    };
+                                    let n0 = at_height(prev);
+                                    let n1 = at_height(upper);
+                                    for (q, off, n) in [
+                                        (a.with_z(la), u, n0),
+                                        (a.with_z(ha), u, n1),
+                                        (b.with_z(lb), v, n0),
+                                        (b.with_z(hb), v, n1),
                                     ] {
                                         m.vertex(
                                             q,
-                                            slope.unwrap_or_else(|| edge_normal(off, normal)),
+                                            n.unwrap_or_else(|| edge_normal(off, normal)),
                                             AL,
                                             0.,
                                         );
@@ -1212,6 +1251,49 @@ mod finish_tests {
             }
         }
         assert!(seam.iter().all(|&n| n > 0));
+    }
+
+    #[test]
+    fn tilted_side_slot_has_two_continuous_faces_and_raw_samples_across_tiles() {
+        let mut s = sample();
+        s.fill(|x, y, c| {
+            if x < 4 {
+                c.push(Span::new(-48., 0.));
+                return Ok(());
+            }
+            let dh = 0.125 * (x as f32 * 0.5 + y as f32 * 0.25);
+            c.push(Span::new(-48., -30. + dh));
+            c.push(Span::new(-16. + dh, 0.));
+            Ok(())
+        })
+        .unwrap();
+        for tile in 0..2 {
+            let m = stock_mesh(&s, tile, StockView::Surface, None);
+            let mut counts = [0; 2];
+            for v in &m.vertices {
+                let [x, y, z] = v.p;
+                if x.abs() > 1. || y.abs() > 1. || z == 0. || z == -48. {
+                    continue;
+                }
+                let face = usize::from(z > -20.);
+                let dh = 0.5 * (x + 4. - 0.0625) + 0.25 * (y + 2. - 0.0625);
+                assert!(
+                    (z - ([-30., -16.][face] + dh)).abs() < 1e-5,
+                    "step at {:?}",
+                    v.p
+                );
+                let n = vec3(-0.5, -0.25, 1.).normalize() * [1., -1.][face];
+                assert!(n.dot(Vec3::from(v.n)) > 0.999);
+                counts[face] += 1;
+            }
+            assert!(counts.iter().all(|&n| n > 0));
+            let raw = stock_mesh(&s, tile, StockView::Columns(None), None);
+            assert!(raw.vertices.iter().any(|v| v.p[0] == 0.
+                && v.p[1] == 0.
+                && v.p[2] < -20.
+                && v.p[2] > -35.
+                && (v.p[2] - (-30. + 0.5 * 3.9375 + 0.25 * 1.9375)).abs() > 0.001));
+        }
     }
 
     #[test]

@@ -32,6 +32,7 @@ pub mod machine;
 mod magazine;
 mod mesh;
 mod pendant;
+mod turnover;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use glam::{vec3, Mat4, Vec3};
 pub use mesh::export_stl;
@@ -321,6 +322,7 @@ pub struct Renderer {
     uniforms: [gpu::Buffer; 2],
     bindings: [gpu::BindGroup; 3],
     meshes: Vec<Geometry>,
+    turnover: Option<(Geometry, f32)>,
     pixels: Vec<u8>,
     samples: Option<sampling::Stack>,
     reduced: Vec<u8>,
@@ -588,6 +590,7 @@ impl Renderer {
             bindings,
             uniforms,
             meshes,
+            turnover: None,
             targets,
             pixels: vec![],
             samples: None,
@@ -900,6 +903,7 @@ impl Renderer {
         let wide_requested = flags & 128 != 0 && flags & 4 != 0;
         let auto_atc = changing && flags & (1 | 256) != 0 && flags & (1 << 18) == 0;
         let wide = wide_requested && !auto_atc;
+        let guided = self.sim.program.flip.is_some() && turnover::enabled(setup);
         let flip_anim = (!preview && !fixture_only)
             .then(|| self.sim.program.flip.map(|i| self.sim.program.moves[i]))
             .flatten()
@@ -907,12 +911,23 @@ impl Renderer {
             .map(|fm| {
                 let u =
                     ((state.time - fm.start) / (fm.end - fm.start).max(1e-6)).clamp(0., 1.) as f32;
-                let (lift, angle, xform) = flip_pose(u, setup.depth, setup.height);
+                let (lift, angle, xform) = flip_pose(u, setup.depth, setup.height, guided);
                 (u, lift, angle, xform)
             });
-        // Retract spindle head safely upward during workpiece flip so the rotating
-        // part always has generous visual clearance below the cutter.
-        let flip_retract = flip_anim.map_or(0., |(u, _, _, _)| {
+        if guided {
+            let (u, lift, angle, _) = flip_anim.unwrap_or((0., 0., 0., Mat4::IDENTITY));
+            if self.turnover.as_ref().is_none_or(|(_, t)| *t != u) {
+                let jaws = turnover::mesh(setup, u, lift, angle);
+                if let Some((g, t)) = &mut self.turnover {
+                    g.update(&self.device, &self.queue, jaws);
+                    *t = u;
+                } else {
+                    self.turnover = Some((Geometry::new(&self.device, jaws), u));
+                }
+            }
+        }
+        // Older manual flips have no programmed parking move.
+        let flip_retract = flip_anim.filter(|_| !guided).map_or(0., |(u, _, _, _)| {
             let clear = (setup.depth * 0.55 + setup.height * 0.45).max(48.) + 75.;
             smoothstep(u / 0.14) * (1. - smoothstep((u - 0.88) / 0.12)) * clear
         });
@@ -933,7 +948,7 @@ impl Renderer {
         } else {
             0.
         };
-        let flip_door = if wide {
+        let flip_door = if wide && !guided {
             flip_anim.map_or(0., |(u, _, _, _)| {
                 smoothstep(u / 0.14) * (1. - smoothstep((u - 0.88) / 0.12))
             })
@@ -1087,7 +1102,10 @@ impl Renderer {
         } else if let Some((_, lift, _, _)) = flip_anim {
             table.transform_point3(Vec3::Z * (lift * 0.55 - setup.height * 0.35))
         } else {
-            table.transform_point3(-Vec3::Z * setup.height * 0.35)
+            // Centre the entire solid when the spindle and machine are hidden.
+            // The cutting view leaves headroom for the tool.
+            let fraction = if flags & (4 | 32) == 32 { 0.54 } else { 0.35 };
+            table.transform_point3(-Vec3::Z * setup.height * fraction)
         };
         let aspect = w as f32 / h as f32;
         let distance = if auto_atc {
@@ -1308,15 +1326,16 @@ impl Renderer {
                 d[30] = start.elapsed().as_secs_f64() * 1000.;
             }
         }
-        let shadow_flags =
-            flags & (4 | 32 | 128 | 256 | (1 << 18) | (1 << 19) | (1 << 21) | (255 << 10));
+        let shadow_flags = flags
+            & (4 | 32 | 128 | 256 | (1 << 18) | (1 << 19) | (1 << 20) | (1 << 21) | (255 << 10));
         let cull_bits = u8::from(el < 0.05)
             | (u8::from(show_columns) << 1)
             | (u8::from(wide) << 2)
             | (u8::from(distance < 1110.) << 3)
             | (u8::from(overview.x < -400.) << 4)
             | (u8::from(overview.x > 400.) << 5)
-            | (u8::from(overview.y > 298.) << 6);
+            | (u8::from(overview.y > 298.) << 6)
+            | (u8::from(flip_anim.is_some()) << 7);
         let cur_shadow_key = (
             state.time.to_bits(),
             shadow_flags,
@@ -1433,7 +1452,8 @@ impl Renderer {
                 } else {
                     std::slice::from_ref(&self.meshes[id as usize])
                 };
-                for g in buffers {
+                let grips = self.turnover.as_ref().filter(|_| id == 2).map(|(g, _)| g);
+                for g in buffers.iter().chain(grips) {
                     if g.count == 0 {
                         continue;
                     }
@@ -1840,6 +1860,7 @@ impl Renderer {
                             "limits":&self.sim.setup.tolerance})),
                         "solid":solid,"normal":directional,"process":process,
                         "routing":routing,
+                        "rotary":audit::rotary(&self.sim),
                         "material":self.sim.setup.material_summary(self.sim.stock.initial,self.sim.stock.removed),
                         "support":sup,
                         "over_at":diff.as_ref().and_then(|d|d.low),
@@ -1874,7 +1895,10 @@ impl Renderer {
             if id >= parts::CATALOG.len() {
                 return Err("示例不存在".into());
             }
-            original = cad::design(id).map(|d| d.mesh.to_vec());
+            original = cad::design(id)
+                .map(|d| d.mesh)
+                .or_else(|| parts::rotary_reference(id))
+                .map(<[u8]>::to_vec);
             if input["control"] == true {
                 let (s, code, title) = cad::control(id).ok_or("该试件没有错刀对照")?;
                 control = Some(title);
@@ -2028,6 +2052,7 @@ impl Renderer {
             "lines":lines,"length":prog.length,"rapid":prog.rapid_length,"cols":sim.stock.cols,
             "rows":sim.stock.rows,"custom":sim.custom,"model":target.as_ref().map(|s|s.size.to_array()),"ended":prog.ended});
         self.meshes[2] = Geometry::new(&self.device, fixture(&sim.setup));
+        self.turnover = None;
         self.meshes[magazine::START + 2] =
             Geometry::new(&self.device, magazine::rotor(prog, &sim.setup));
         for slot in 0..atc::POCKETS {
@@ -2094,8 +2119,12 @@ fn smoothstep(x: f32) -> f32 {
 /// - 0.24..0.76: rotate smoothly 0° -> 180° around workpiece X-axis center `(0, 0, -height/2)`
 /// - 0.76..0.92: lower squarely back onto fixture seat
 /// - 0.92..1.00: re-clamp & verify datum (at u=1.0, transform equals `Stock::flip_x` exactly)
-fn flip_pose(u: f32, depth: f32, height: f32) -> (f32, f32, Mat4) {
-    let lift_max = (depth * 0.55 + height * 0.45).max(48.);
+fn flip_pose(u: f32, depth: f32, height: f32, guided: bool) -> (f32, f32, Mat4) {
+    let lift_max = if guided {
+        turnover::lift(depth, height)
+    } else {
+        (depth * 0.55 + height * 0.45).max(48.)
+    };
     let lift = if u < 0.10 {
         0.
     } else if u < 0.24 {
@@ -2134,16 +2163,16 @@ mod shader_layout_tests {
 
     #[test]
     fn flip_pose_matches_stock_flip_x_at_completion() {
-        let (lift0, ang0, m0) = flip_pose(0.0, 66.0, 31.0);
+        let (lift0, ang0, m0) = flip_pose(0.0, 66.0, 31.0, false);
         assert_eq!(lift0, 0.0);
         assert_eq!(ang0, 0.0);
         assert!((m0.transform_point3(vec3(10., 12., -5.)) - vec3(10., 12., -5.)).length() < 1e-4);
 
-        let (lift_mid, ang_mid, _) = flip_pose(0.5, 66.0, 31.0);
+        let (lift_mid, ang_mid, _) = flip_pose(0.5, 66.0, 31.0, false);
         assert!(lift_mid >= 48.0, "workpiece must clear fixture at mid-flip");
         assert!((ang_mid - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
 
-        let (lift1, ang1, m1) = flip_pose(1.0, 66.0, 31.0);
+        let (lift1, ang1, m1) = flip_pose(1.0, 66.0, 31.0, false);
         assert_eq!(lift1, 0.0);
         assert!((ang1 - std::f32::consts::PI).abs() < 1e-4);
         // Stock::flip_x maps (x, y, z) -> (x, -y, -height - z)

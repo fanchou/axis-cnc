@@ -37,6 +37,17 @@ void main() {
         },
     ],
   }, '测试工件');
+  test('增高座只计入全摆角粘接装夹', () {
+    final j = sample(flip: true);
+    j.setup['drive'] = {'full_tilt': true, 'riser_26': true};
+    expect(j.fixtureName, contains('增高'));
+    expect(j.fixtureDescription, contains('36 mm'));
+    j.setup['drive']['full_tilt'] = false;
+    expect(j.fixtureName, '粘接底板');
+    j.setup['bonded'] = false;
+    expect(j.fixtureName, '未夹持');
+  });
+
   testWidgets(
     'flip jobs use a bonded mount and custom inputs reject invalid values',
     (tester) async {

@@ -1,7 +1,8 @@
 //! Display surface for a dexel tile. Only measured heights participate.
 //! A shared corner joins the four incident columns on a continuous sheet.
 //! The fan's centre remains at the actual cutter sample. A crease, void or
-//! stacked interval falls back to the original edge on the affected face.
+//! change in the number of intervals keeps the measured edge. A side
+//! groove may have several distinct sheets at the same XY coordinate.
 use super::{Mesh, Span, Stock, AL, TILE};
 use glam::{vec3, Vec3};
 
@@ -32,6 +33,9 @@ pub(super) struct Patch {
     x0: usize,
     y0: usize,
     knots: Vec<[Knot; 2]>,
+    // Indexed only for tiles containing undercuts. Each stack is appended
+    // after the regular grid so single-layer stock retains the fast path.
+    stacks: Vec<usize>,
     lips: Vec<[Option<Lip>; 2]>,
 }
 
@@ -111,6 +115,53 @@ fn fit_lip(
     })
 }
 
+// A vertical tangent to an undercut cannot be estimated from a single
+// height field. Integrate the first moment of occupied intervals in a
+// ball around the sample. Never connect sheets or move a vertex. Require
+// distinct nearby endpoints so a square slot keeps its sharp corners.
+pub(super) fn groove_normal(stock: &Stock, x: usize, y: usize, z: f32) -> Option<Vec3> {
+    let step = stock.step;
+    let unit = step.min_element();
+    let radius2 = (3.5 * unit).powi(2);
+    let mut moment = Vec3::ZERO;
+    let mut first = None;
+    let mut varying = false;
+    for j in -3isize..=3 {
+        for i in -3isize..=3 {
+            let dx = i as f32 * step.x;
+            let dy = j as f32 * step.y;
+            let square = radius2 - dx * dx - dy * dy;
+            if square <= 0. {
+                continue;
+            }
+            let h = square.sqrt();
+            for s in stock.cell(x.wrapping_add_signed(i), y.wrapping_add_signed(j)) {
+                let lo = (s.lo - z).max(-h);
+                let hi = (s.hi - z).min(h);
+                if hi > lo {
+                    moment -= vec3(dx, dy, 0.5 * (lo + hi)) * (hi - lo);
+                }
+                // At the tangent itself the next column can miss the
+                // integration ball entirely. Its cut endpoints still tell
+                // us whether this is a curve or a plane.
+                if !varying {
+                    for dz in [s.lo - z, s.hi - z] {
+                        if dz.abs() < 12. * unit && dz.abs() > 0.025 * unit {
+                            let a = first.get_or_insert(dz);
+                            varying |= (*a - dz).abs() > 0.05 * unit;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if varying {
+        moment.try_normalize()
+    } else {
+        None
+    }
+}
+
 fn height(s: Span, face: usize) -> f32 {
     if face == 0 {
         s.lo
@@ -143,20 +194,11 @@ fn continues(d: f32, before: Option<f32>, after: Option<f32>, pitch: f32) -> boo
         .flatten()
         .any(|q| (q - d).abs() < 0.5 * a + 0.13 * pitch && (q * d > 0. || a < 0.18 * pitch))
 }
-fn corner(s: &Stock, x: usize, y: usize) -> [Knot; 2] {
+fn corner(s: &Stock, x: usize, y: usize, columns: [&[Span]; 4], layer: usize) -> [Knot; 2] {
     let split = [Knot::SPLIT; 2];
-    if x == 0 || y == 0 || x >= s.cols || y >= s.rows {
-        return split;
-    }
-    let ([a], [b], [c], [d]) = (
-        s.cell(x - 1, y - 1),
-        s.cell(x, y - 1),
-        s.cell(x - 1, y),
-        s.cell(x, y),
-    ) else {
-        return split;
-    };
-    let cells = [*a, *b, *c, *d];
+    let count = columns[0].len();
+    let cells = columns.map(|c| c[layer]);
+    let [a, b, c, d] = cells;
     let lower = a.lo.max(b.lo).max(c.lo).max(d.lo);
     let upper = a.hi.min(b.hi).min(c.hi).min(d.hi);
     if lower >= upper {
@@ -172,9 +214,9 @@ fn corner(s: &Stock, x: usize, y: usize) -> [Knot; 2] {
                 index: NONE,
             };
         }
-        let sample = |i: usize, j: usize| match s.cell(i, j) {
-            [p] => Some(height(*p, face)),
-            _ => None,
+        let sample = |i: usize, j: usize| {
+            let column = s.cell(i, j);
+            (column.len() == count).then(|| height(column[layer], face))
         };
         for i in 0..2 {
             let dx = h[2 * i + 1] - h[2 * i];
@@ -228,15 +270,57 @@ impl Patch {
             return None;
         }
         let mut knots = vec![[Knot::SPLIT; 2]; STRIDE * STRIDE];
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                knots[(y - y0) * STRIDE + (x - x0)] = corner(s, x, y);
+        let mut stacks = Vec::new();
+        for y in y0.max(1)..=y1.min(s.rows - 1) {
+            for x in x0.max(1)..=x1.min(s.cols - 1) {
+                let i = (y - y0) * STRIDE + (x - x0);
+                let cells = [
+                    s.cell(x - 1, y - 1),
+                    s.cell(x, y - 1),
+                    s.cell(x - 1, y),
+                    s.cell(x, y),
+                ];
+                let count = cells[0].len();
+                if count == 0 || cells[1..].iter().any(|col| col.len() != count) {
+                    continue;
+                }
+                if count == 1 {
+                    knots[i] = corner(s, x, y, cells, 0);
+                    continue;
+                }
+                // Only pair layers when BOTH solid intervals and intervening
+                // voids overlap in all four columns. Never interpolate across
+                // a blind end, a closing web or two staggered side pockets.
+                if !(0..count).all(|k| {
+                    let lower = cells
+                        .iter()
+                        .map(|c| c[k].lo)
+                        .fold(f32::NEG_INFINITY, f32::max);
+                    let upper = cells.iter().map(|c| c[k].hi).fold(f32::INFINITY, f32::min);
+                    lower < upper
+                        && (k == 0
+                            || cells
+                                .iter()
+                                .map(|c| c[k - 1].hi)
+                                .fold(f32::NEG_INFINITY, f32::max)
+                                < cells.iter().map(|c| c[k].lo).fold(f32::INFINITY, f32::min))
+                }) {
+                    continue;
+                }
+                if stacks.is_empty() {
+                    stacks.resize(STRIDE * STRIDE, 0);
+                }
+                stacks[i] = knots.len();
+                for k in 0..count {
+                    knots.push(corner(s, x, y, cells, k));
+                }
             }
         }
         Some(Self {
             x0,
             y0,
             knots,
+            stacks,
             lips: Vec::new(),
         })
     }
@@ -270,9 +354,20 @@ impl Patch {
             .find(|p| p.applies(z))
     }
 
-    pub(super) fn corners(&self, x: usize, y: usize) -> Corners {
+    pub(super) fn corners(&self, x: usize, y: usize, layer: usize, count: usize) -> Corners {
         let i = (y - self.y0) * STRIDE + (x - self.x0);
-        Corners([i, i + 1, i + STRIDE + 1, i + STRIDE])
+        let ids = [i, i + 1, i + STRIDE + 1, i + STRIDE];
+        if count == 1 || self.stacks.is_empty() {
+            return Corners(ids);
+        }
+        Corners(ids.map(|id| {
+            let start = self.stacks[id];
+            if start == 0 {
+                id
+            } else {
+                start + layer
+            }
+        }))
     }
 
     pub(super) fn normal(&self, ids: Corners, face: usize) -> Vec3 {
@@ -291,8 +386,9 @@ impl Patch {
         points: [Vec3; 4],
         center: Vec3,
         face: usize,
+        lip_normal: Option<Vec3>,
     ) {
-        let n = self.normal(ids, face);
+        let n = lip_normal.unwrap_or_else(|| self.normal(ids, face));
         let mut ring = [0; 4];
         for i in 0..4 {
             let k = &mut self.knots[ids.0[i]][face];
@@ -361,6 +457,45 @@ impl Patch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn side_groove_normals_follow_the_upper_and_lower_lips() {
+        let mut s = Stock::new(&crate::program::Setup {
+            width: 12.,
+            depth: 12.,
+            height: 12.,
+            pitch: 0.2,
+            round: false,
+            ..Default::default()
+        });
+        // Cylindrical Ø8 side cut, tip tangent to the middle of a column.
+        s.fill(|i, _, c| {
+            let x = (i as f32 - 28.) * 0.2;
+            if (0.0..4.).contains(&x) {
+                let dz = (16. - (4. - x).powi(2)).sqrt();
+                if dz > 0. {
+                    c.push(Span::new(-12., -6. - dz));
+                    c.push(Span::new(-6. + dz, 0.));
+                    return Ok(());
+                }
+            }
+            c.push(Span::new(-12., 0.));
+            Ok(())
+        })
+        .unwrap();
+        for k in 0..=4 {
+            let dx = 4. - 0.2 * k as f32;
+            let dz = (16. - dx * dx).sqrt();
+            for sign in [-1., 1.] {
+                let n = groove_normal(&s, 28 + k, 30, -6. + sign * dz).unwrap();
+                assert!(
+                    n.dot(vec3(dx, 0., -sign * dz) / 4.) > 0.985,
+                    "{k} {sign} {n}"
+                );
+            }
+        }
+        assert_eq!(groove_normal(&s, 30, 30, 0.), None);
+    }
 
     #[test]
     fn chamfer_ends_at_contact_without_crossing_the_shoulder() {

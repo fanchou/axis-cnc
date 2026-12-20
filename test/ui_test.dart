@@ -108,7 +108,13 @@ void main() {
     },
     'cols': 250,
     'rows': 200,
-    'catalog': List.generate(22, (i) => [i, '测试件']),
+    'catalog': [
+      ...List.generate(22, (i) => ['test-$i', '测试件', '工艺', 'clear', '加工']),
+      ['spiral-shaft', '跨肩螺旋轴', 'CAD · 连续五轴', 'clear', '轴肩'],
+      ['barrel-cam', '双波鼓形凸轮', 'CAD · 连续五轴', 'clear', '双槽'],
+      ['fluted-crown', '六瓣弧槽冠轮', 'CAD · 连续五轴', 'clear', '叶瓣'],
+      ['twist-blisk', '十二叶整体涡轮盘', 'CAD · 连续五轴', 'clear', '双面'],
+    ],
     'code': '(test)\r\nG0 Z5\r\nM3 S5000\r\nG1 Z-2 F300\r\nG0 Z5\r\nM30\r\n',
     'lines': [
       [2, 0],
@@ -119,6 +125,118 @@ void main() {
     'length': 34.0,
     'total': 3.8,
   }, '测试件');
+  testWidgets('示例库统一展示四个完整工件，选择后从毛坯播放', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 860);
+    addTearDown(tester.view.reset);
+    late _TestEngine engine;
+    final full = Job({
+      ...job.info,
+      'model': [104, 104, 54],
+      'design': true,
+    }, '成品');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Simulator(
+          createEngine: (f, e) => engine = _TestEngine(full, f, e),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byTooltip('五轴实切'), findsNothing);
+    expect(engine.commands.last['id'], 25);
+    Finder card(int i) => find.descendant(
+      of: find.byType(Dialog),
+      matching: find.text(job.info['catalog'][i][1]),
+    );
+    for (final id in [22, 23, 24, 25]) {
+      {
+        await tester.tap(find.byTooltip('整机'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('示例库'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        for (final i in [22, 23, 24, 25]) {
+          expect(card(i), findsOneWidget);
+        }
+        expect(find.text('五轴实切'), findsNothing);
+        await tester.tap(card(id));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+      }
+      expect(engine.commands.last['id'], id);
+      expect(engine.last!.$3, 0.0);
+      expect(
+        engine.last!.$7 & (1 | 2 | 4 | 32 | 64 | 128 | 256 | 512),
+        4 | 512,
+      );
+      expect(find.byTooltip('暂停'), findsOneWidget);
+      await tester.tap(find.byTooltip('查看成品'));
+      await tester.pump();
+      expect(engine.last!.$3, job.duration);
+      expect(engine.last!.$7 & (1 << 19 | 4 | 32), 32);
+      await tester.tap(find.byTooltip('回到起点'));
+      await tester.pump();
+      expect(engine.last!.$3, 0.0);
+      expect(engine.last!.$7 & (1 << 19 | 4 | 32), 4);
+      expect(tester.takeException(), isNull);
+    }
+  });
+  testWidgets('五轴切削提示区分联动空走和实际去料', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 860);
+    addTearDown(tester.view.reset);
+    final part = Job({
+      ...job.info,
+      'timeline': {
+        'runs': [
+          [0.0, 3.0, 2, 4, 3, 1, 78.0, 360.0],
+        ],
+        'seconds': [3.0, 3.0, 3.0, 3.0],
+      },
+    }, '模拟联动');
+    late _TestEngine engine;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Simulator(
+          createEngine: (f, e) => engine = _TestEngine(part, f, e),
+        ),
+      ),
+    );
+    await tester.pump();
+    final req = engine.last!;
+    for (final (rate, angular, active) in [
+      (0.0, 10.0, false),
+      (12.5, 0.0, false),
+      (12.5, 10.0, true),
+    ]) {
+      final axes = List<double>.filled(58, 0)
+        ..[3] = 61
+        ..[4] = 270
+        ..[11] = 4
+        ..[13] = 9600
+        ..[14] = 950
+        ..[15] = 1
+        ..[18] = rate
+        ..[48] = 5
+        ..[49] = -10
+        ..[50] = 2
+        ..[51] = angular
+        ..[52] = 42;
+      engine.onFrame((
+        image: null,
+        axes: axes,
+        time: req.$3,
+        alarm: null,
+        request: req,
+        serviceMs: 5,
+      ));
+      await tester.pump();
+      expect(find.text('五轴切削'), active ? findsOneWidget : findsNothing);
+      expect(find.textContaining('61.00°'), findsWidgets);
+    }
+  });
   testWidgets('打开菜单直接提供四件 CAD 的可回放工程', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 860);
@@ -559,7 +677,7 @@ void main() {
         ...job.info,
         'workpieces': parts,
         'catalog': List.generate(
-          22,
+          26,
           (i) => ['case$i', '加工示例 $i', '工艺', 'clear', '试切'],
         ),
       }, '起始程序');
@@ -618,7 +736,27 @@ void main() {
         await tap(find.byTooltip('CAD 目标'));
         expect(engine.last!.$7 & (1 << 19), isNonZero);
       }
-      for (final width in [640, 768, 960, 1000, 1130, 1280, 1536, 1920]) {
+      for (final width in [
+        640,
+        661,
+        768,
+        810,
+        826,
+        865,
+        880,
+        910,
+        960,
+        1000,
+        1050,
+        1070,
+        1130,
+        1150,
+        1190,
+        1280,
+        1341,
+        1536,
+        1920,
+      ]) {
         tester.view.physicalSize = Size(width.toDouble(), 810);
         await tester.pump();
         expectLinkedOverlays(tester);
@@ -728,6 +866,8 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(Slider), findsOneWidget);
+    await tester.tap(find.byTooltip('整机'));
+    await tester.pump();
     expect(engine.last!.$7 & 384, 128);
     expect(engine.last!.$7 & 16, 0);
     await tester.tap(find.byTooltip('开门检查'));

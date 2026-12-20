@@ -43,16 +43,7 @@ typedef _RenderGpu =
       Uint32,
     );
 typedef _FrameGpu =
-    int Function(
-      Pointer<Void>,
-      int,
-      int,
-      double,
-      double,
-      double,
-      double,
-      int,
-    );
+    int Function(Pointer<Void>, int, int, double, double, double, double, int);
 typedef _GpuHandlesNative =
     Void Function(
       Pointer<Void>,
@@ -238,7 +229,6 @@ void _worker(SendPort client) async {
     // (Windows DX12->DXGI GpuSurfaceTexture or macOS Metal->IOSurface FlutterTexture).
     _FrameGpu? renderGpu;
     _GpuHandles? gpuHandles;
-    _AxisPresent? axisPresent;
     int mainTexId = -1;
     int detailTexId = -1;
     Pointer<UintPtr>? pMain;
@@ -285,10 +275,6 @@ void _worker(SendPort client) async {
               gpuHandles = lib.lookupFunction<_GpuHandlesNative, _GpuHandles>(
                 'cnc_gpu_handles',
               );
-              axisPresent = exe
-                  .lookupFunction<_AxisPresentNative, _AxisPresent>(
-                    'axis_texture_present',
-                  );
               mainTexId = mId;
               detailTexId = dId;
               pMain = calloc<UintPtr>();
@@ -326,21 +312,24 @@ void _worker(SendPort client) async {
         final (w, h, t, yaw, pitch, zoom, flags) = input as Request;
         if (renderGpu != null &&
             gpuHandles != null &&
-            axisPresent != null &&
             renderGpu(ptr, w, h, t, yaw, pitch, zoom, flags) != 0) {
           gpuHandles(ptr, pMain!, pInset!, pW!, pH!, pHasInset!);
-          axisPresent(
+          final axes = List<double>.of(data(ptr).asTypedList(count));
+          final alarm = axes[22] > 0
+              ? run({'op': 'status'})['alarm'] as Json?
+              : null;
+          // Hand off handles to the main isolate so presentation is atomically
+          // frame-locked with Flutter UI overlays and stale frames are skipped.
+          client.send((
+            0,
             pMain.value,
             pInset.value,
             pW.value,
             pH.value,
             pHasInset.value,
-          );
-          final axes = List<double>.of(data(ptr).asTypedList(count));
-          final alarm = axes[22] > 0
-              ? run({'op': 'status'})['alarm'] as Json?
-              : null;
-          client.send((0, w, h, axes, alarm));
+            axes,
+            alarm,
+          ));
           continue;
         }
         final pixels = render(ptr, w, h, t, yaw, pitch, zoom, flags);
@@ -375,6 +364,7 @@ class Engine {
   SendPort? _workerPort;
   int? _mainTextureId;
   int? _detailTextureId;
+  _AxisPresent? _axisPresent;
   int? get mainTextureId => _mainTextureId;
   int? get detailTextureId => _detailTextureId;
   bool _busy = false, _closed = false;
@@ -439,6 +429,20 @@ class Engine {
       _workerPort = port;
       _mainTextureId = mId >= 0 ? mId : null;
       _detailTextureId = dId >= 0 ? dId : null;
+      if (_mainTextureId != null && (Platform.isWindows || Platform.isMacOS)) {
+        try {
+          final exe = Platform.isMacOS
+              ? DynamicLibrary.process()
+              : DynamicLibrary.executable();
+          if (exe.providesSymbol('axis_texture_present')) {
+            _axisPresent = exe.lookupFunction<_AxisPresentNative, _AxisPresent>(
+              'axis_texture_present',
+            );
+          }
+        } catch (_) {
+          _axisPresent = null;
+        }
+      }
       _dispatch();
     } else if (message is SendPort) {
       _workerPort = message;
@@ -455,24 +459,40 @@ class Engine {
         pending?.complete(message);
       }
       _dispatch();
+    } else if (message is (int, int, int, int, int, int, List<double>, Json?)) {
+      final (_, mainH, insetH, w, h, hasInset, axes, alarm) = message;
+      try {
+        if (_closed || _pending != null) return;
+        // Skip presenting superseded refinement frames or stale view-mode frames
+        // when a newer view request is already queued.
+        final req = _inFlight!;
+        final next = _next;
+        if (next != null) {
+          final isRefined = (req.$7 & (7 << 23)) != 0;
+          const viewMask = ~((7 << 23) | (1 << 26));
+          if (isRefined || (req.$7 & viewMask) != (next.$7 & viewMask)) {
+            return;
+          }
+        }
+        _axisPresent?.call(mainH, insetH, w, h, hasInset);
+        _service.stop();
+        onFrame((
+          image: null,
+          axes: axes,
+          time: axes[10],
+          alarm: alarm,
+          request: req,
+          serviceMs: _service.elapsedMicroseconds / 1000,
+        ));
+      } finally {
+        _busy = false;
+        _dispatch();
+      }
     } else {
       final (address, w, h, axes, alarm) =
           message as (int, int, int, List<double>, Json?);
       try {
         if (_closed || _pending != null) return;
-        if (address == 0) {
-          // Zero-readback GPU texture path: texture already presented on GPU.
-          _service.stop();
-          onFrame((
-            image: null,
-            axes: axes,
-            time: axes[10],
-            alarm: alarm,
-            request: _inFlight!,
-            serviceMs: _service.elapsedMicroseconds / 1000,
-          ));
-          return;
-        }
         final bytes = Pointer<Uint8>.fromAddress(
           address,
         ).asTypedList(w * (h + 216) * 4);
@@ -583,7 +603,9 @@ class ToolExchange {
 class WorkpieceFlip {
   final double start, end;
   final int line;
+  final bool guided;
   const WorkpieceFlip({
+    this.guided = false,
     required this.start,
     required this.end,
     required this.line,
@@ -628,8 +650,15 @@ class WorkpieceFlip {
     return 4;
   }
 
-  String phase(double t) => phases[phaseIndex(t)];
-  double stageMidTime(int i) => start + duration * (stops[i] + stops[i + 1]) * 0.5;
+  String stageName(int i) {
+    if (guided && i == 0) return '主轴避让 · 夹爪合拢';
+    if (guided && i == 4) return '落座复核 · 夹爪退回';
+    return phases[i];
+  }
+
+  String phase(double t) => stageName(phaseIndex(t));
+  double stageMidTime(int i) =>
+      start + duration * (stops[i] + stops[i + 1]) * 0.5;
 }
 
 enum RotaryMode { highlights, all, off }
@@ -637,8 +666,16 @@ enum RotaryMode { highlights, all, off }
 class AxisRun {
   final double start, end, da, dc;
   final int first, last, mask, mode;
-  AxisRun(List row)
-    : start = (row[0] as num).toDouble(),
+  final (double, double, double)? travel;
+  AxisRun(List row, [List? range])
+    : travel = range == null
+          ? null
+          : (
+              (range[0] as num).toDouble(),
+              (range[1] as num).toDouble(),
+              (range[2] as num).toDouble(),
+            ),
+      start = (row[0] as num).toDouble(),
       end = (row[1] as num).toDouble(),
       first = row[2],
       last = row[3],
@@ -654,13 +691,48 @@ class AxisRun {
   bool contains(double t) => t >= start && t < end;
 }
 
+// Display order only. Native IDs stay stable for saved jobs and diagnostics.
+const bliskId = 25;
+const rotaryExampleIds = [bliskId, 24, 22, 23];
+
 class Job {
   final Json info;
+  final int? exampleId;
+  // Saved .axis files carry NC and setup, without an example index.
+  late final bool isBlisk =
+      exampleId == bliskId ||
+      (exampleId == null &&
+          guidedFlip &&
+          source.findExactLine('(十二叶整体涡轮盘 · 铝合金 Ø120 × 66 · 背面轴颈)') >= 0 &&
+          source.findExactLine('AXIS_FLIP_X') >= 0 &&
+          source.findExactLine('(第 12 流道 · 两层开粗与双侧精铣)') >= 0);
+  bool get isRotaryExample => rotaryExampleIds.contains(exampleId) || isBlisk;
+  bool get guidedFlip =>
+      info['setup']?['round'] == true &&
+      info['setup']?['bonded'] == true &&
+      info['setup']?['drive']?['full_tilt'] == true &&
+      info['setup']?['drive']?['riser_26'] == true;
+
+  late final _passages = isBlisk
+      ? rotations.where((r) => r.joint).toList()
+      : const <AxisRun>[];
+
+  String? passageLabel(AxisRun? run) {
+    if (run == null || _passages.length != 48) return null;
+    final index = _passages.indexOf(run);
+    if (index < 0) return null;
+    const passes = ['外缘开粗', '深部开粗', '精铣侧面一', '精铣侧面二'];
+    return '流道 ${index ~/ 4 + 1}/12 · ${passes[index % 4]}';
+  }
+
+  RotaryMode get defaultRotaryMode =>
+      isRotaryExample ? RotaryMode.all : RotaryMode.highlights;
   final String name;
   final LineSource source;
   // Resolve the operation once from the current program, including saved imports.
   late final int bossMarker = source.findExactLine('(BOSS WALL FINISH)');
-  Job(this.info, this.name) : source = LineSource(info['code'] as String);
+  Job(this.info, this.name, {this.exampleId})
+    : source = LineSource(info['code'] as String);
   Json get setup => info['setup'] as Json;
   List<Json> get materials =>
       (info['materials'] as List? ?? const []).cast<Json>();
@@ -670,7 +742,14 @@ class Job {
           .firstOrNull?['name'] ??
       '自定义';
   Holding get holding => Holding.from(setup);
-  String get fixtureName => holding.name(setup['round']);
+  bool get hasRiser =>
+      holding == Holding.bonded &&
+      setup['drive']?['full_tilt'] == true &&
+      setup['drive']?['riser_26'] == true;
+  String get fixtureName => hasRiser ? '增高粘接底板' : holding.name(setup['round']);
+  String get fixtureDescription => hasRiser
+      ? '粘接底板加装 26 mm 增高座，工件底面距转台 36 mm。仅模拟接触，未校核粘接强度。'
+      : holding.describe(setup['round']);
   double get duration => (info['total'] as num).toDouble();
   late final exchanges = (info['changes'] as List? ?? const [])
       .cast<Json>()
@@ -701,7 +780,7 @@ class Job {
       final e = (win['end'] as num?)?.toDouble();
       final ln = (win['line'] as num?)?.toInt() ?? 0;
       if (s != null && e != null && e > s) {
-        return WorkpieceFlip(start: s, end: e, line: ln);
+        return WorkpieceFlip(start: s, end: e, line: ln, guided: guidedFlip);
       }
     }
     final flipEnd = (info['flip'] as num?)?.toDouble();
@@ -720,11 +799,14 @@ class Job {
     return f != null && f.contains(t) ? f : null;
   }
 
-  late final List<AxisRun> rotations =
-      (info['timeline']?['runs'] as List? ?? const [])
-          .cast<List>()
-          .map(AxisRun.new)
-          .toList();
+  late final List<AxisRun> rotations = () {
+    final rows = (info['timeline']?['runs'] as List? ?? const []).cast<List>();
+    final ranges = info['timeline']?['ranges'] as List?;
+    return [
+      for (final (i, row) in rows.indexed)
+        AxisRun(row, ranges?.length == rows.length ? ranges![i] as List : null),
+    ];
+  }();
   late final List<AxisRun> highlights = () {
     // Protect the first and the longest example of each kind. Thousands of
     // repeated scallop strokes should not turn a fast replay into a full shift.
@@ -801,11 +883,12 @@ class Job {
     double dt,
     double rate, {
     bool observe = true,
-    RotaryMode rotary = RotaryMode.highlights,
+    RotaryMode? rotary,
+    bool focused = false,
   }) {
     final c = observe ? nextExchange(t) : null;
     final f = observe ? flipEvent : null;
-    final r = nextRotation(t, mode: rotary);
+    final r = nextRotation(t, mode: rotary ?? defaultRotaryMode);
     double next = t + dt * rate;
     if (c != null) {
       next = t < c.start
@@ -822,7 +905,13 @@ class Job {
     }
     if (r == null) return next;
     if (t < r.start) return next.clamp(t, r.start);
-    final cap = rate <= 1 ? 1.0 : (r.duration / 1.2).clamp(.01, 1.0);
+    // For long flank cuts bound the time compression per pass. Explicit
+    // single-stroke replays and all tool changes remain at most real time.
+    final cap = rate <= 1
+        ? 1.0
+        : isBlisk && !focused
+        ? (r.duration / (r.joint ? 2.4 : .42)).clamp(.01, 20.0)
+        : (r.duration / 1.2).clamp(.01, 1.0);
     return (t + dt * rate.clamp(0.0, cap)).clamp(t, next.clamp(t, r.end));
   }
 

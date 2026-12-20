@@ -1,7 +1,7 @@
 name: cnc
 description: 数控铣削模拟与刀路校验
 publish_to: none
-version: 5.23.0+28
+version: 5.26.0+31
 environment:
   sdk: ^3.10.0
 dependencies:
