@@ -14,9 +14,9 @@
 
 <br/>
 
-<img src="docs/images/hero-atc-inset.png" alt="AXIS V5-290 5-Axis Machining Center with Live ATC Tool Change and 384x216 Detail Inset" width="96%"/>
+<img src="docs/images/ui-live-cutting.png" alt="AXIS V5-290 5-Axis Machining Center Live 5-Axis Cutting Simulation at 198 FPS" width="96%"/>
 
-*实机截屏：V5-290 五轴摇篮加工中心 10 步自动换刀（ATC）+ 384×216 刀柄交接局部视口 + 2× 实时超采样 —— **内核 0.1 ms · 整帧 0.8 ms · 178 FPS***
+*实机截屏：AXIS V5-290 五轴加工中心全机数字孪生 · 实时五轴联动切削（A 30.04° / C 24.70°）+ 2× 实时超采样 —— **内核 1.6 ms · 整帧 2.4 ms · 198 FPS***
 
 </div>
 
@@ -49,12 +49,22 @@
 
 ## 🖼️ 界面与五轴复杂零件实测展示
 
-### 工作室主界面 · CAD 目标与百万段刀路检视
+### 复杂五轴零件库 · 一键切换 7 大工业级基准件
 <p align="center">
-  <img src="docs/images/cad-brass-rose.png" alt="AXIS Studio UI - Sculpted Brass Rose CAD Target" width="96%"/>
+  <img src="docs/images/ui-parts-library.png" alt="AXIS 5-Axis Complex Parts Library" width="96%"/>
 </p>
 
-### 复杂五轴零件真实仿真终态画廊
+### 10 步 ATC 自动换刀 + 384×216 刀柄交接画中画（178 FPS）
+<p align="center">
+  <img src="docs/images/hero-atc-inset.png" alt="AXIS V5-290 10-Step ATC Tool Change with 384x216 Detail Inset" width="96%"/>
+</p>
+
+### 工作室主界面 · 金黄铜玫瑰 CAD 目标与百万段刀路检视
+<p align="center">
+  <img src="docs/images/cad-brass-rose.png" alt="AXIS Studio UI - Sculpted Golden Brass Rose CAD Target" width="96%"/>
+</p>
+
+### 复杂五轴零件真实金属仿真终态画廊
 | 分流式扭叶叶轮 (`impeller`) | 腹板式渐开线齿轮 (`gear`) |
 | :---: | :---: |
 | <img src="docs/images/part-impeller.png" alt="5-Axis Splitter Impeller" width="100%"/> | <img src="docs/images/part-gear.png" alt="Webbed Involute Gear" width="100%"/> |
