@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from .evidence import PAGE, assess, check_windows
-from .root_batch import direct, feedback, ridges
+from .root_batch import direct, feedback, floor_lanes, ridges
 from .test_hl import SRC, report
 from .test_micro import TOOL
 
@@ -60,11 +60,14 @@ class Continuity(unittest.TestCase):
 
 class BatchGeometry(unittest.TestCase):
     def test_filter_by_actual_stock_and_finite_edge(self):
+        from .candidates import assembly
         tri = np.array([[[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]],
                         [[1., 0., 0.], [0., 0., 0.], [0., .6, .8]]])
         self.assertFalse(ridges(tri, dict(spans=[[2, .193, .02, .14]]), TOOL))
         row, = ridges(tri, dict(spans=[[.5, .193, .02, .14]]), TOOL)
         self.assertEqual(row['hits'], 1)
+        assembly(dict(tools=[TOOL], pitch=.25), dict(op='route_plan', mode='simultaneous',
+                 tool=1, paths=[direct(row, TOOL)], feed=4, min_mm3=.00001, split=0))
         for x, y, z, tilt, c in direct(row, TOOL):
             a, b = np.radians([tilt, c])
             center = np.array([x, y, z]) + .09*np.array(
@@ -72,6 +75,18 @@ class BatchGeometry(unittest.TestCase):
             self.assertAlmostEqual(center[2], .0965)
             self.assertAlmostEqual(.8*center[1]-.6*center[2], .0965)
             self.assertLessEqual(abs(c), 90)
+
+    def test_lane_follows_offset_stock_and_stops_on_empty_map(self):
+        tri = np.array([[[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]],
+                        [[1., 0., 0.], [0., 0., 0.], [0., 0., 1.]]])
+        regions = dict(spans=[[.26, .56, .05, .07], [.52, .57, .05, .08]])
+        self.assertFalse(ridges(tri, regions, TOOL))
+        lane, = floor_lanes(tri, regions, TOOL)
+        self.assertEqual(lane['hits'], 2)
+        for x, y, z, *_ in lane['curve']:
+            self.assertTrue(0 <= x <= 1)
+            self.assertTrue(.49 < y < .57)
+        self.assertFalse(floor_lanes(tri, dict(spans=[]), TOOL))
 
     def test_local_hot_feed_keeps_prefix_and_modal_state(self):
         code = 'G1 X0 F4\nG1 X1\nG1 X2\nF0.2 G1 X3\nM30\n'

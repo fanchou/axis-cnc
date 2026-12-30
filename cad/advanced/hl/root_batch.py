@@ -15,20 +15,12 @@ from .replay import Axis, digest, file_hash, isolated
 from .reach import unit
 
 
-def ridges(tri, regions, tool, setback=.0065):
-    """Rank candidate edge sweeps by distinct residual columns within the moving ball."""
-    if not regions['spans']:
-        return []
-    spans = np.array(regions['spans'], dtype=float)
-    require(spans.ndim == 2 and spans.shape[1] == 4 and np.isfinite(spans).all()
-            and np.all(spans[:, 3] > spans[:, 2]), 'invalid root residuals')
+def corners(tri):
     n = unit(np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]))
     edges = {}
     for k in np.flatnonzero(n[:, 2] > 1-1e-10):
         for j in range(3):
             edges[tuple(tri[k, j]), tuple(tri[k, j-1])] = int(k)
-    radius = tool['diameter']/2
-    roots = []
     for i in np.flatnonzero((n[:, 2] < .45) & (n[:, 2] > -.95)):
         for j in range(3):
             p, q = tri[i, j-1], tri[i, j]
@@ -38,33 +30,101 @@ def ridges(tri, regions, tool, setback=.0065):
             u, v = n[k], n[i]
             if (tri[i]-p).dot(u).max() < 1e-6 or (tri[k]-p).dot(v).max() < 1e-6:
                 continue
-            # Axis solver accepts a virtual contact and normal. The tangent
-            # centre is offset from BOTH finite faces, not the mesh vertex.
-            direction = unit(u+v)
-            offset = (radius+setback)*(u+v)/(1+u@v)
-            start, end = p+offset, q+offset
-            length = np.linalg.norm(end-start)
-            if length < .015:
-                continue
-            d = (end-start)/length
-            xyz = spans[:, :3].copy()
-            xyz[:, 2] = np.clip(start[2], spans[:, 2], spans[:, 3])
-            along = np.clip((xyz-start)@d, 0, length)
-            gap = np.linalg.norm(xyz-start-along[:, None]*d, axis=1)
-            indices = np.flatnonzero(gap < radius-.0005)
-            if not len(indices):
-                continue
-            reach = np.sqrt(np.maximum(0, radius**2 - np.sum(
-                (xyz[indices, :2]-start[:2]-along[indices, None]*d[:2])**2, axis=1)))
-            cut = np.minimum(spans[indices, 3], start[2]+reach) - np.maximum(
-                spans[indices, 2], start[2]-reach)
-            score = float(np.maximum(cut, 0.).sum())
-            if score <= 0:
-                continue
-            points = np.linspace(start, end, max(2, math.ceil(length/.36)+1))
-            roots.append(dict(faces=[k,int(i)], score=score, hits=len(indices),
-                              center=((start+end)*.5).tolist(), cosine=float(u@v),
-                              curve=[[*x-radius*direction,*direction] for x in points]))
+            if np.linalg.norm(p-q) >= .015:
+                yield (k, int(i)), p, q, u, v
+
+
+def floor_lanes(tri, regions, tool, setback=.0065):
+    """Group root-adjacent floor remnants into short parallel strips on the parent edge."""
+    if not regions['spans']:
+        return []
+    spans = np.asarray(regions['spans'], dtype=float)
+    require(spans.ndim == 2 and spans.shape[1] == 4 and np.isfinite(spans).all()
+            and np.all(spans[:, 3] > spans[:, 2]), 'invalid floor residuals')
+    radius = tool['diameter']/2
+    strips = []
+    # Assign at most one edge to each span, including near a mesh seam.
+    owner = {}
+    for faces, p, q, u, v in corners(tri):
+        length = np.linalg.norm(q-p)
+        d = unit(q-p)
+        side = unit(v-u*(v@u))
+        local = spans[:, :3]-p
+        z, along, width = local@u, local@d, local@side
+        valid = np.flatnonzero((z >= 0) & (z < radius) & (width > 0)
+                               & (width <= radius*12) & (along >= -radius)
+                               & (along <= length+radius))
+        for j in valid:
+            key = (float(width[j]**2 + (along[j]-np.clip(along[j], 0, length))**2), faces)
+            if j not in owner or key < owner[j][0]:
+                owner[j] = (key, p, u, v, d, side, width[j], along[j], length)
+    grouped = {}
+    for j, ((_, faces), p, u, v, d, side, width, along, length) in owner.items():
+        band = int(width / radius)
+        row = grouped.setdefault((faces, band), [p, u, v, d, side, length, [], [], []])
+        row[6].append(width)
+        row[7].append(along)
+        row[8].append(j)
+    for (faces, band), (p, u, v, d, side, length, widths, along, ids) in grouped.items():
+        # The tool centre must clear both faces even if a span lies nearer
+        # the wall. Leave the actual shell, shank and stock checks to AXIS.
+        h = radius+setback
+        w = max(h*(1-u@v)/(side@v), (min(widths)+max(widths))*.5)
+        origin = p+h*u+w*side
+        lo, hi = max(0., min(along)-radius), min(length, max(along)+radius)
+        if hi-lo < .015:
+            continue
+        xyz = spans[ids, :3].copy()
+        xyz[:, 2] = np.clip(origin[2], spans[ids, 2], spans[ids, 3])
+        nearest = origin + np.clip(along, lo, hi)[:, None]*d
+        hit = np.linalg.norm(xyz-nearest, axis=1) < radius-.0005
+        if not hit.any():
+            continue
+        score = float((spans[ids, 3]-spans[ids, 2])[hit].sum())
+        direction = unit(u+v)
+        points = origin + np.linspace(lo, hi, max(2, math.ceil((hi-lo)/.36)+1))[:, None]*d
+        strips.append(dict(faces=list(faces), band=band, hits=int(hit.sum()), score=score,
+                           cosine=float(u@v), curve=[[*x-radius*direction, *direction] for x in points]))
+    return sorted(strips, key=lambda r: (-r['score'], r['faces'], r['band']))
+
+
+def ridges(tri, regions, tool, setback=.0065):
+    """Rank candidate edge sweeps by distinct residual columns within the moving ball."""
+    if not regions['spans']:
+        return []
+    spans = np.array(regions['spans'], dtype=float)
+    require(spans.ndim == 2 and spans.shape[1] == 4 and np.isfinite(spans).all()
+            and np.all(spans[:, 3] > spans[:, 2]), 'invalid root residuals')
+    radius = tool['diameter']/2
+    roots = []
+    for faces, p, q, u, v in corners(tri):
+        # Axis solver accepts a virtual contact and normal. The tangent
+        # centre is offset from BOTH finite faces, not the mesh vertex.
+        direction = unit(u+v)
+        offset = (radius+setback)*(u+v)/(1+u@v)
+        start, end = p+offset, q+offset
+        length = np.linalg.norm(end-start)
+        if length < .015:
+            continue
+        d = (end-start)/length
+        xyz = spans[:, :3].copy()
+        xyz[:, 2] = np.clip(start[2], spans[:, 2], spans[:, 3])
+        along = np.clip((xyz-start)@d, 0, length)
+        gap = np.linalg.norm(xyz-start-along[:, None]*d, axis=1)
+        indices = np.flatnonzero(gap < radius-.0005)
+        if not len(indices):
+            continue
+        reach = np.sqrt(np.maximum(0, radius**2 - np.sum(
+            (xyz[indices, :2]-start[:2]-along[indices, None]*d[:2])**2, axis=1)))
+        cut = np.minimum(spans[indices, 3], start[2]+reach) - np.maximum(
+            spans[indices, 2], start[2]-reach)
+        score = float(np.maximum(cut, 0.).sum())
+        if score <= 0:
+            continue
+        points = np.linspace(start, end, max(2, math.ceil(length/.36)+1))
+        roots.append(dict(faces=list(faces), score=score, hits=len(indices),
+                          center=((start+end)*.5).tolist(), cosine=float(u@v),
+                          curve=[[*x-radius*direction,*direction] for x in points]))
     return sorted(roots, key=lambda r: (-r['score'], r['faces']))
 
 
@@ -81,7 +141,7 @@ def direct(root, tool, tilt_extra=2., azimuth=0.):
         c -= math.copysign(180, c)
     a, b = map(math.radians, (tilt, c))
     axis = np.array([math.sin(a)*math.sin(b), math.sin(a)*math.cos(b), math.cos(a)])
-    return [[*(np.array(row[:3]) + r*(normal-axis)), tilt, c] for row in root['curve']]
+    return [[*(np.array(row[:3]) + r*(normal-axis)).tolist(), tilt, c] for row in root['curve']]
 
 
 def ordered(paths):
@@ -191,7 +251,7 @@ def inspect_all(lib, engine, source, start=None):
     return result['data']
 
 
-def run(lib, out, rounds=4, batch=512):
+def run(lib, out, rounds=5, batch=768):
     require(1 <= rounds <= 8 and 1 <= batch <= 768, 'invalid search budget')
     out.mkdir(parents=True, exist_ok=False)
     engine = file_hash(lib)
@@ -215,31 +275,35 @@ def search(lib, engine, out, source, replay, tool, rounds, batch):
                   before=assess(replay, source), rounds=[], stop='BUDGET')
     tri = mesh(source['geometry'])
     tried = set()
-    # After the first coverage pass, revisit only surviving spans with a
-    # closer two-plane offset and a different shank direction.
-    strategies = [(.0065, 2.), (.0055, 3.), (.0045, 1.)]
+    # Follow the actual residual map outward from the intersection.
+    strategies = [(ridges, .0065, 2.), (floor_lanes, .0065, 2.),
+                  (ridges, .0045, 1.), (floor_lanes, .0055, 3.)]
+
+    def key(row, setback):
+        return (setback, *row['faces'], row.get('band'))
+
     for i in range(rounds):
         current = assess(replay, source)
         require(current['verdict'] == 'REST_REQUIRED' and file_hash(lib) == engine, 'bad parent')
         with Axis(lib) as axis:
             prefix, start, regions, stocks = inventory(axis, source, replay, current['metrics'])
-            for setback, extra in strategies:
-                roots = [r for r in ridges(tri, regions, tool, setback)
-                         if (setback, *r['faces']) not in tried]
+            for propose, setback, extra in strategies:
+                roots = [r for r in propose(tri, regions, tool, setback)
+                         if key(r, setback) not in tried]
                 if roots:
                     break
             if not roots:
                 record['stop'] = 'NO_NEW_ROOTS'
                 break
             chosen = roots[:min(batch, 240) if not i else batch]
-            tried.update((setback, *r['faces']) for r in chosen)
+            tried.update(key(r, setback) for r in chosen)
             recipe, row, code = preview(axis, source, stocks, tool, chosen, extra)
         folder = out / f'round-{i+1:02d}'
         folder.mkdir()
         write_new(folder / 'recipe.json', recipe)
         write_new(folder / 'preview.json', row)
         step = dict(parent=digest(source), stock=digest(regions), available=len(roots),
-                    setback=setback, tilt_extra=extra, proposed=len(chosen), tally=row['tally'],
+                    family=propose.__name__, setback=setback, tilt_extra=extra, proposed=len(chosen), tally=row['tally'],
                     preview=row['removed'], checked=[])
         record['rounds'].append(step)
         print('ROOTS', i+1, step, flush=True)
@@ -286,8 +350,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lib', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--rounds', type=int, default=4)
-    parser.add_argument('--batch', type=int, default=512)
+    parser.add_argument('--rounds', type=int, default=5)
+    parser.add_argument('--batch', type=int, default=768)
     args = parser.parse_args()
     result = run(args.lib, args.out, args.rounds, args.batch)
     raise SystemExit(0 if result['final_segments'] > 1400000 and result['final'] != result['seed']
