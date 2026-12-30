@@ -295,14 +295,21 @@ fn bodies(t: &Tool) -> smallvec::SmallVec<[(Body, &'static str); 8]> {
             out.push((Body::frustum(f, l, r_flute, r_top.max(shank_r)), "刀杆"));
         }
     } else {
-        out.push((
-            if t.ball {
-                Body::ball(r, f)
-            } else {
-                Body::cylinder(0., f, r)
-            },
-            "刀刃",
-        ));
+        if t.profile == crate::program::Profile::V {
+            // Bound the *entire* physical profile, including the flat at the tip
+            // and the cylindrical cutting edge above the cone. Round outwards.
+            let tip = t.tip as f64 * 0.5;
+            let slope = (t.angle as f64 * 0.5).to_radians().tan();
+            let z = ((r - tip) / slope).min(f);
+            out.push((Body::frustum(0., z, tip + 1e-6, r + 1e-6), "刀刃"));
+            if f > z {
+                out.push((Body::cylinder(z, f, r), "刀刃"));
+            }
+        } else if t.ball {
+            out.push((Body::ball(r, f), "刀刃"));
+        } else {
+            out.push((Body::cylinder(0., f, r), "刀刃"));
+        }
         if l > f {
             if shank_r > r + 1e-6 {
                 let tr = (shank_r - r).min(l - f);
