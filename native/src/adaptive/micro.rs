@@ -50,6 +50,33 @@ fn parts(s: &crate::program::Setup, m: &Motion) -> ([(sweep::Sweep, &'static str
     }
     (bodies, cut)
 }
+// A long tilted spindle may have an AABB overlapping most of the table.
+// Reject a window only when the entire blank prism and the swept cylinder
+// have disjoint projections. The same certificate covers rapid links.
+fn separated(s: &sweep::Sweep, center: Vec3, half: Vec3) -> bool {
+    let u = s.axis;
+    let side = Vec3::new(-u.y, u.x, 0.).normalize_or_zero();
+    let radial = u.cross(side);
+    for axis in [u, side, radial] {
+        let projection = axis.dot(u);
+        let radius = if s.ball {
+            s.r
+        } else {
+            s.r * axis.cross(u).length()
+        };
+        let start = axis.dot(s.start - center);
+        let delta = axis.dot(s.delta);
+        let end = projection * s.len;
+        let extent = half.dot(axis.abs()) + radius + 0.001;
+        if start + delta.min(0.) + end.min(0.) > extent
+            || start + delta.max(0.) + end.max(0.) < -extent
+        {
+            return true;
+        }
+    }
+    false
+}
+
 pub(super) fn tiles(
     sim: &Simulation,
     first: usize,
@@ -73,6 +100,14 @@ pub(super) fn tiles(
             let hi = grid(s.max.truncate() + Vec2::splat(0.0001));
             for y in lo.y as usize..=(hi.y as usize).min(ny - 1) {
                 for x in lo.x as usize..=(hi.x as usize).min(nx - 1) {
+                    let xy = stock.origin + (glam::vec2(x as f32, y as f32) + 0.5) * extent;
+                    let half = extent.extend(-stock.floor) * 0.5;
+                    let outside = (xy.abs() - half.truncate()).max(Vec2::ZERO);
+                    if (setup.round && outside.length() > setup.width * 0.5 + 0.001)
+                        || separated(s, xy.extend(stock.floor * 0.5), half)
+                    {
+                        continue;
+                    }
                     let region = &mut regions[y * nx + x];
                     if region.moves.last() != Some(&i) {
                         refs += 1;
@@ -219,6 +254,19 @@ pub(crate) fn specimen() -> crate::program::Tool {
 mod tests {
     use super::*;
     use crate::program::{Profile, Setup};
+    #[test]
+    fn micro_window_keeps_mid_stroke_contacts_and_rejects_air() {
+        use crate::program::Point;
+        let point = |x| Point {
+            pos: glam::vec3(x, 0., -0.02),
+            a: 25.,
+            c: -132.,
+        };
+        let s = sweep::Sweep::cutter(point(-5.), point(5.), &specimen());
+        let half = Vec3::splat(0.1);
+        assert!(!separated(&s, Vec3::ZERO, half));
+        assert!(separated(&s, Vec3::Y * 5., half));
+    }
     #[test]
     fn micro_cut_hidden_between_coarse_rays_is_recovered_from_the_blank() {
         use crate::program::Point;

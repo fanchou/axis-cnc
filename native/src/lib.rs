@@ -1650,6 +1650,17 @@ impl Renderer {
                 );
                 return Ok(result);
             }
+            "micro_audit" => {
+                if self.sim.seek(f64::MAX).alarm.is_some() {
+                    return Err("存在干涉，无法进行微刀复算".into());
+                }
+                return adaptive::micro(
+                    &self.sim,
+                    self.target.as_ref().ok_or("需要三维设计模型")?,
+                    self.original.as_deref(),
+                    &metrology::executed_cuts(&self.sim),
+                );
+            }
             "adaptive" => {
                 if self.sim.seek(f64::MAX).alarm.is_some() {
                     return Err("存在干涉，无法进行局部加密".into());

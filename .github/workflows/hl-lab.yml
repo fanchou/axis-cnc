@@ -1,4 +1,4 @@
-name: Rest machining lab engine
+name: Rest machining lab engine and micro stock diagnostics
 on:
   push:
     branches: [feat/hl-rest-routing]
