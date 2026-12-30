@@ -2,7 +2,7 @@
 
 这是供 AXIS 编程 Agent 调用的离线模块。入口为 `python -m cad.advanced.hl` 或 `cad.advanced.hl.experiment.run`。保留 Flutter 原有补切流程，默认不加载任何学习结果。一次任务只向工程末端追加一个候选工序，原始工程始终只读。学习器只能调整已批准候选的优先级。装夹、材料、刀具、姿态权限、进给、公差和验收项由宿主冻结。
 
-[本次回归实测](REGRESSION.md) · [冻结的历史基线](baseline.json) · [候选接口](candidates.py) · [验收条件](evidence.py)
+[微刀闭环与最新回归](MICRO.md) · [原始回归实测](REGRESSION.md) · [冻结的历史基线](baseline.json) · [候选接口](candidates.py) · [验收条件](evidence.py)
 
 ## 最短复现路径
 
