@@ -98,3 +98,23 @@ class BatchGeometry(unittest.TestCase):
                 feedback(code, 100, invalid)
         with self.assertRaises(ValueError):
             feedback('F0.01 G1 X3\n', 100, {'100': 1.8})
+
+
+class CompoundContact(unittest.TestCase):
+    def test_no_contacts_on_empty_stock_or_missing_orientations(self):
+        from .root_polish import contacts
+        from unittest.mock import Mock, patch
+        axis = Mock(return_value=dict(covered=1, blocked=0, paths=[]))
+        self.assertEqual(contacts(axis, None, dict(spans=[]), TOOL, 0), [])
+        axis.assert_not_called()
+        with patch('cad.advanced.hl.root_polish.propose', return_value=([[[0.]*6]*2], [])):
+            with self.assertRaises(ValueError):
+                contacts(axis, None, dict(spans=[[1, 2, 0, 1]]), TOOL, 1)
+
+    def test_compound_can_only_retime_new_cutting_lines(self):
+        nc = '(HUB REST T13)\nG1 X0 F4\nM5\n(HUB REST T13)\nG1 X1 F4\nM30\n'
+        adjusted, edits = feedback(nc, 42, {'40': 3., '43': 4., '46': 2.})
+        self.assertEqual(len(edits), 2)
+        self.assertEqual(adjusted.count('(HUB REST T13)'), 2)
+        self.assertEqual(adjusted.splitlines()[1].strip(), 'F1.100 G1 X0')
+        self.assertEqual(adjusted.splitlines()[4].strip(), 'F2.200 G1 X1')
