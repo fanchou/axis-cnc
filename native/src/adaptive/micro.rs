@@ -57,7 +57,8 @@ fn separated(s: &sweep::Sweep, center: Vec3, half: Vec3) -> bool {
     let u = s.axis;
     let side = Vec3::new(-u.y, u.x, 0.).normalize_or_zero();
     let radial = u.cross(side);
-    for axis in [u, side, radial] {
+    let travel_normal = u.cross(s.delta).normalize_or_zero();
+    for axis in [u, side, radial, travel_normal] {
         let projection = axis.dot(u);
         let radius = if s.ball {
             s.r
