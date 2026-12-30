@@ -389,6 +389,23 @@ mod segmented_tests {
         }
     }
     #[test]
+    fn flip_once_between_pages_preserves_stock_and_history() {
+        let s = Setup {
+            bonded: true,
+            ..Setup::default()
+        };
+        let code = "M3 S8000\nG0 Y8\nG1 Z-1 F70\nG0 Z25\nM5\nAXIS_FLIP_X\nG0 X6\nM30\n";
+        let mut full = Simulation::new(s.clone(), code).unwrap();
+        assert!(full.seek(f64::MAX).alarm.is_none());
+        let mut run = split(s, code, 1);
+        while run.next < run.program.moves.len() {
+            assert!(run.advance_page().unwrap()["alarm"].is_null());
+        }
+        assert!(run.stock.removed > 0.);
+        assert_eq!(run.stock.encode(), full.stock.encode());
+        assert_eq!(run.volumes, full.volumes);
+    }
+    #[test]
     fn later_page_alarm_stops_at_global_line() {
         let mut s = split(Setup::default(), "G0 Z10\nG0 X8\nG0 Z-4\nG0 X10\nM30", 2);
         assert!(s.advance_page().unwrap()["alarm"].is_null());

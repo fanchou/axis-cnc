@@ -231,6 +231,9 @@ pub(super) fn finish(
     let mut load = 0_f64;
     let mut at = 0;
     let mut force = 0.;
+    // Diagnostic only. Preserve the hottest interpolation of every loaded
+    // NC line so the planner can retime just the new suffix and replay it.
+    let mut hot_lines = std::collections::BTreeMap::<usize, f64>::new();
     let mut total = 0.;
     for (m, volume) in tail.zip(removed) {
         if volume <= 0. {
@@ -248,6 +251,10 @@ pub(super) fn finish(
         let (n, um) = crate::audit::static_flex(&sim.setup.tools[m.tool], nm);
         if !um.is_finite() || !ratio.is_finite() {
             return Err("微刀载荷无效".into());
+        }
+        if sim.program.moves.segmented() && um > 1.25 {
+            let peak = hot_lines.entry(m.line).or_default();
+            *peak = peak.max(um);
         }
         total += volume;
         if um > flex {
@@ -274,7 +281,7 @@ pub(super) fn finish(
         && after.out_high <= before.out_high;
     Ok(
         json!({"tiles":tiles,"batches":batches,"rays":after.rays,"step":pitch.to_array(),"complete":true,"sweep":guard,
-       "removed_mm3":total,"peak_force_n":force,"peak_load":load,"peak_um":flex,"peak_line":at,"limit_um":LIMIT_UM,
+       "removed_mm3":total,"peak_force_n":force,"peak_load":load,"peak_um":flex,"peak_line":at,"hot_lines_um":hot_lines,"limit_um":LIMIT_UM,
        "before":[before.out_high,before.out_deep],"outside":[after.out_high,after.out_deep],
        "deep":after.deep,"missing_mm3":after.over,"prior_missing_mm3":before.over,"residual_mm3":after.left,
        "prior_residual_mm3":before.left,"excess_examples":after.examples,"safe":safe,"passed":safe && after.out_high==0}),
@@ -288,6 +295,24 @@ pub(crate) fn specimen() -> crate::program::Tool {
 mod tests {
     use super::*;
     use crate::program::{Profile, Setup};
+    #[test]
+    fn micro_totals_add_cross_batch_motion_before_computing_load() {
+        let mut t = Totals::default();
+        let window = |volume| Measure {
+            rays: 25600,
+            before: Some(Box::default()),
+            removed: vec![(1, volume)],
+            ..Measure::default()
+        };
+        t.add(&[window(0.5)], 3).unwrap();
+        t.add(&[window(0.25)], 3).unwrap();
+        assert_eq!(t.removed, [0., 0.75, 0.]);
+        assert_eq!(t.batches[1]["start"], 1);
+        assert_eq!(t.tiles, 2);
+        let mut big = window(1.);
+        big.rays = MAX_MICRO_RAYS + 1;
+        assert!(t.add(&[big], 3).is_err());
+    }
     #[test]
     fn micro_window_keeps_mid_stroke_contacts_and_rejects_air() {
         use crate::program::Point;

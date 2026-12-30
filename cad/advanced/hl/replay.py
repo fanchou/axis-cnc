@@ -57,13 +57,26 @@ def project(axis, job):
     return dict(setup=job['setup'], code=job['code'], geometry=axis('geometry'))
 
 
-def inspect(axis, source, start=None, probes=None):
-    job = axis('load', setup=source['setup'], code=source['code'], geometry=source['geometry'])
+def inspect(axis, source, start=None, probes=None, *, segmented=False):
+    mode = dict(segmented=True) if segmented else {}
+    job = axis('load', setup=source['setup'], code=source['code'], geometry=source['geometry'], **mode)
     if job['code'] != source['code'] or job['setup'] != source['setup']:
         raise ValueError('noncanonical project or changed setup')
+    boundaries = []
+    if segmented:
+        archive = job['execution']
+        if archive['executed'] or archive['moves'] != job['segments']:
+            raise ValueError('invalid segmented load')
+        for _ in range(archive['pages']):
+            page = axis('advance_segment')
+            boundaries.append(page)
+            if page['alarm'] is not None:
+                break
     report = axis('inspect_all')
     result = {k: job[k] for k in ('ended', 'total', 'flip', 'custom', 'segments')}
     result.update(project=digest(source), report=report)
+    if segmented:
+        result.update(segmented=True, boundaries=boundaries)
     if start is not None:
         result['scope'] = axis('rest_scope', from_line=start)
         result['guard'] = axis('sweep_guard', from_line=start, margin_mm=0.002)

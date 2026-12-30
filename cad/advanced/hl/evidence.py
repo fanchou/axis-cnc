@@ -5,11 +5,61 @@ from .replay import digest
 REV = 'rest-audit-1'
 
 
+PAGE = 32768
+
+
+def check_pages(replay):
+    v = replay['report']
+    fine = v['refine']
+    if not (replay.get('segmented') or 'boundaries' in replay or
+            replay.get('segments', 0) > 1400000 or v.get('execution') is not None or
+            fine.get('execution') is not None):
+        return
+    require(replay['segmented'] is True, 'missing segmented replay')
+    for view, volume in [(v, fine['old_volume']), (fine, fine['volume'])]:
+        e = view['execution']
+        n = e['moves']
+        require(type(n) is int and n > 0 and e['page_size'] == PAGE and
+                e['pages'] == (n + PAGE - 1)//PAGE and e['executed'] == n and
+                e['complete'] is True and e['volume_samples'] == n + 1 and
+                number(volume, 0, 1e12) and e['removed'] == volume, 'incomplete archive')
+    n, final = replay['segments'], v['execution']
+    trace = replay['boundaries']
+    require(n == final['moves'] and len(trace) == final['pages'], 'page count')
+    stock = elapsed = 0.
+    for i, b in enumerate(trace):
+        end = min((i+1)*PAGE, n)
+        require(b['start'] == i*PAGE and b['end'] == b['target'] == end
+                and b['initial_removed'] == stock and number(b['removed'], stock, 1e12)
+                and b['alarm'] is None and number(b['time'], elapsed, replay['total'])
+                and b['execution'] == dict(final, executed=end, complete=end == n,
+                                           volume_samples=end+1, removed=b['removed']),
+                'broken page boundary')
+        stock, elapsed = b['removed'], b['time']
+    require(stock == final['removed'] and elapsed == replay['total'], 'stock or time gap')
+
+
+def check_windows(audit, paged):
+    tiles, rays = audit['tiles'], audit['rays']
+    require(type(tiles) is int and type(rays) is int and min(tiles, rays) > 0, 'empty windows')
+    if not paged:
+        require(tiles <= 250 and rays <= 6400000, 'micro coverage')
+        return
+    start = total = 0
+    for window in audit['batches']:
+        t, r = window['tiles'], window['rays']
+        require(type(t) is int and type(r) is int and window['start'] == start
+                and t == min(tiles-start, 250) and 0 < r <= t*25600, 'invalid micro batch')
+        start += t
+        total += r
+    require((tiles, rays) == (start, total), 'incomplete micro batches')
+
+
 def micro_evidence(v, blocked):
     audit = v['micro']
     guard = audit['sweep']
-    require(audit['complete'] is True and 0 < audit['tiles'] <= 250
-            and 0 < audit['rays'] <= 6400000 and len(audit['step']) == 2
+    check_windows(audit, v.get('execution') is not None)
+    require(audit['complete'] is True and len(audit['step']) == 2
             and all(number(x, 1e-9, .02500001) for x in audit['step']), 'micro coverage')
     require(guard['moves'] > 0 and number(audit['peak_um'], 0, 1e12)
             and number(audit['peak_load'], 0, 1e12) and audit['limit_um'] == 20
@@ -43,6 +93,7 @@ def assess(replay, source, *, recipe=None, probes=None, before=None):
             blocked.append('ALARM')
         if replay['ended'] is not True or v['unavailable'] != []:
             unknown.append('UNFINISHED_OR_UNAVAILABLE')
+        check_pages(replay)
         f = v['refine']
         require(type(v['qualified']) is bool, 'qualification')
         total = replay['total']
