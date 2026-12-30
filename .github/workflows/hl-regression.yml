@@ -28,9 +28,9 @@ jobs:
       - name: Configure headless graphics
         run: |
           mkdir -m 700 "$XDG_RUNTIME_DIR"
-          if ! dpkg -s mesa-vulkan-drivers libvulkan1 >/dev/null 2>&1; then
+          if ! dpkg -s mesa-vulkan-drivers libvulkan1 python3-numpy >/dev/null 2>&1; then
             sudo apt-get update -qq
-            sudo apt-get install -y mesa-vulkan-drivers libvulkan1
+            sudo apt-get install -y mesa-vulkan-drivers libvulkan1 python3-numpy
           fi
       - name: Check native formatting
         run: cargo fmt --manifest-path native/Cargo.toml --check
@@ -39,7 +39,7 @@ jobs:
       - name: Check native workpieces
         run: cargo test --locked --release --lib --manifest-path native/Cargo.toml workpieces::tests -- --test-threads=1
       - name: Test policy and evidence
-        run: python3 -m unittest discover -s cad/advanced/hl -t . -v
+        run: /usr/bin/python3 -m unittest discover -s cad/advanced/hl -t . -v
       - name: Exercise rest_auto and route_plan with native stock
         run: |
           cargo test --locked --release --lib --manifest-path native/Cargo.toml rest::hl_tests
