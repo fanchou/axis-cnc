@@ -43,8 +43,7 @@ pub(crate) fn executed_range(sim: &Simulation, first: usize) -> Vec<Sweep> {
     let flip = sim.program.flip;
     let height = sim.setup.height;
     let tools = &sim.setup.tools;
-    sim.program.moves[first..sim.next]
-        .par_iter()
+    (first..sim.next).into_par_iter().map(|i|&sim.program.moves[i])
         .enumerate()
         .fold(Vec::new, |mut acc, (index, m)| {
             if !(1..=3).contains(&m.kind) || m.rpm <= 0. {

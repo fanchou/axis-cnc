@@ -266,7 +266,14 @@ fn replay<const FACTOR: usize>(
         .map(|(s, &u)| u.then(|| s.prepare()))
         .collect();
     let pitch = stock.exact_step / FACTOR as f64;
-    let windows: Vec<Measure> = order
+    let mut m = Measure::default();
+    let mut coarse_left = 0.;
+    let mut coarse_over = 0.;
+    let mut totals=micro::Totals::default();
+    // Compute whole-motion loads only after every disjoint tile contributes.
+    let batch=if first.is_some(){micro::BATCH}else{order.len().max(1)};
+    for keys in order.chunks(batch){
+    let windows: Vec<Measure> = keys
         .par_iter()
         .map(|&k| -> Result<Measure, String> {
             let r = &regions[k];
@@ -324,10 +331,8 @@ fn replay<const FACTOR: usize>(
             Ok(local)
         })
         .collect::<Result<_, _>>()?;
-    let mut m = Measure::default();
-    let mut coarse_left = 0.;
-    let mut coarse_over = 0.;
-    for (v, k) in windows.iter().zip(&order) {
+    if let Some(start)=first{totals.add(&windows,sim.program.moves.len()-start)?;}
+    for (v, k) in windows.iter().zip(keys) {
         coarse_left += regions[*k].coarse;
         coarse_over += regions[*k].missing;
         m.rays += v.rays;
@@ -346,8 +351,9 @@ fn replay<const FACTOR: usize>(
             m.peak_over = v.peak_over;
         }
     }
+    }
     if let Some(start) = first {
-        return micro::finish(sim, target, start, &windows, &m, pitch);
+        return micro::finish(sim, target, start, totals, &m, pitch);
     }
     let total = regions.iter().map(|r| r.coarse).sum::<f64>();
     let missing = regions.iter().map(|r| r.missing).sum::<f64>();

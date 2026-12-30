@@ -18,6 +18,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: native
+      - run: cargo fmt --manifest-path native/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formatted
+          path: |
+            native/src/program.rs
+            native/src/program/pages.rs
+            native/src/atc.rs
+            native/src/sim.rs
+            native/src/lib.rs
+            native/src/metrology.rs
+            native/src/audit.rs
+            native/src/rest.rs
+            native/src/ball_cam/guard.rs
+            native/src/adaptive.rs
+            native/src/adaptive/micro.rs
+          retention-days: 1
       - run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
       - run: strip --strip-unneeded native/target/release/libcnc_engine.so
       - uses: actions/upload-artifact@v4

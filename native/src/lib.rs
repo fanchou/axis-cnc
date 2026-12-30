@@ -1639,6 +1639,7 @@ impl Renderer {
                     "material":self.sim.setup.material_summary(self.sim.stock.initial,self.sim.stock.removed)}));
             }
             "suite" => return audit::suite(),
+            "advance_segment" => return self.sim.advance_page(),
             "inspect_all" => {
                 let mut result = self.command(&json!({"op":"verify"}))?;
                 audit::complete(
@@ -1739,7 +1740,7 @@ impl Renderer {
                         return Err("细网格工序必须由原始规则毛坯复算".into());
                     }
                     replay =
-                        Simulation::refined(audit::finer(&self.sim.setup)?, &self.source, None)?;
+                        self.sim.replay_fine(audit::finer(&self.sim.setup)?, &self.source, None)?;
                     &mut replay
                 } else {
                     &mut self.sim
@@ -2020,7 +2021,10 @@ impl Renderer {
         if let Some(text) = input["geometry"]["blank"].as_str() {
             blank = Some(stock::Stock::decode(&setup, text)?);
         }
-        let sim = Simulation::with_stock(setup, &code, blank)?;
+        let sim = if input["segmented"]==true{
+     if action!="load" || blank.is_some() || input["retain"]==true{return Err("分段执行需要完整程序与原始规则毛坯".into())}
+     Simulation::segmented(setup,&code)?
+ }else{Simulation::with_stock(setup, &code, blank)?};
         if matches!(action, "example" | "workpiece") {
             if let Some(data) = &original {
                 target = Some(cam::Target::read(data, &sim.setup, &sim.stock)?);
@@ -2071,7 +2075,7 @@ impl Renderer {
             let fm = &prog.moves[i];
             json!({"start": fm.start, "end": fm.end, "line": fm.line})
         });
-        let response = json!({"timeline":motion::timeline(prog,&code),"optimized":optimized,"changes":prog.changes,"magazine":prog.magazine,
+        let response = json!({"execution":sim.execution(),"timeline":motion::timeline(prog,&code),"optimized":optimized,"changes":prog.changes,"magazine":prog.magazine,
             "materials":material::PRESETS,"workpieces":workpieces::PARTS,"part":part,"design":design.is_some(),"flip":flip,"flip_window":flip_window,
             "control":control,"catalog":parts::CATALOG,"setup":sim.setup,"code":code,"total":prog.total,"segments":prog.moves.len(),
             "lines":lines,"length":prog.length,"rapid":prog.rapid_length,"cols":sim.stock.cols,

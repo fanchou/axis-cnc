@@ -377,17 +377,15 @@ pub(crate) fn audit(
     if first == moves.len() || sim.program.flip.is_some_and(|k| first <= k) {
         return Err("请选取翻面后的有效行号".into());
     }
-    let tail = &moves[first..];
-    let gap = tail
-        .iter()
+    let tail = || moves.range(first..moves.len());
+    let gap = tail()
         .fold(gap, |g, m| min_gap(&sim.setup.tools[m.tool], g));
     // A cut already inside a shell cannot be certified by boundary checks.
-    if tail[0].from.pos.z < 3. || tail[0].from.a != 0. {
+    if moves[first].from.pos.z < 3. || moves[first].from.a != 0. {
         return Err("须从 A0 安全退刀位置开始检查".into());
     }
     let tool_bodies: Vec<_> = sim.setup.tools.iter().map(bodies).collect();
-    let rows: Vec<_> = tail
-        .par_iter()
+    let rows: Vec<_> = (first..moves.len()).into_par_iter().map(|i|&moves[i])
         .filter_map(|m| {
             let a = Pose::from(m.from);
             let b = Pose::from(m.to);
@@ -398,8 +396,8 @@ pub(crate) fn audit(
         })
         .collect();
     Ok(
-        json!({"moves":tail.len(),"margin_mm":gap,"blocked":rows.len(),"first":rows.first(),"passed":rows.is_empty(),
-        "rotary":tail.iter().filter(|m|m.from.a!=m.to.a||m.from.c!=m.to.c).count()}),
+        json!({"moves":tail().len(),"margin_mm":gap,"blocked":rows.len(),"first":rows.first(),"passed":rows.is_empty(),
+        "rotary":tail().filter(|m|m.from.a!=m.to.a||m.from.c!=m.to.c).count()}),
     )
 }
 #[cfg(test)]

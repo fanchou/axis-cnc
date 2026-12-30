@@ -379,7 +379,7 @@ pub fn refine_target(sim: &Simulation, source: &str, stl: Option<&[u8]>) -> Resu
         .custom
         .then(|| crate::workpieces::plate_blank(&s))
         .transpose()?;
-    let mut check = Simulation::refined(s.clone(), source, blank)?;
+    let mut check = sim.replay_fine(s.clone(), source, blank)?;
     check.disable_checkpoints();
     let end = check.seek(f64::MAX);
     // Sample the actual triangles again; interpolating the old height map
@@ -405,7 +405,7 @@ pub fn refine_target(sim: &Simulation, source: &str, stl: Option<&[u8]>) -> Resu
     let v0 = sim.stock.removed;
     let v1 = check.stock.removed;
     Ok(
-        json!({"coarse":pitch,"fine":s.pitch,"volume":v1,"old_volume":v0,
+        json!({"execution":check.execution(),"coarse":pitch,"fine":s.pitch,"volume":v1,"old_volume":v0,
        "total":check.program.total,"ended":check.program.ended,
        "delta":v1-v0,"pct":(v1-v0).abs()*100./v1.max(1e-9),"time":end.time,"alarm":end.alarm,
        "profile":profile,"solid":solid,"surface_band":surface_band,"support":grip,"peak_load":process["ratio"],"nodes":check.stock.cols*check.stock.rows}),
@@ -502,15 +502,15 @@ fn transfer(sim: &Simulation) -> Result<Value, String> {
         return Ok(Value::Null);
     };
     let mut g = sim.blank().clone();
-    let moves = &sim.program.moves[..end];
+    let moves = &sim.program.moves;
     let mut pos = 0usize;
     let mut batch_cap = 1024usize;
     let mut batch_cooldown = 0usize;
     let mut vols = Vec::new();
-    while pos < moves.len() {
-        if batch_cooldown == 0 && pos + 32 <= moves.len() {
+    while pos < end {
+        if batch_cooldown == 0 && pos + 32 <= end {
             vols.clear();
-            let committed = g.execute_batch(&sim.setup, &moves[pos..], batch_cap, &mut vols);
+            let committed = g.execute_batch(&sim.setup, moves.chunk(pos,end), batch_cap, &mut vols);
             if committed > 0 {
                 pos += committed;
                 if committed >= batch_cap {
@@ -563,7 +563,7 @@ pub(crate) fn rotary(sim: &Simulation) -> Value {
     let mut at = Value::Null;
     let mut high = 0.;
     let mut line = 0;
-    for (i, m) in sim.program.moves[..sim.next].iter().enumerate() {
+    for (i, m) in sim.program.moves.iter().take(sim.next).enumerate() {
         if !(1..=3).contains(&m.kind)
             || m.rpm <= 0.
             || (m.from.axis() - m.to.axis()).length_squared() <= 1e-12
@@ -611,6 +611,7 @@ pub(crate) fn complete(
 ) {
     let start = std::time::Instant::now();
     out["qualified"] = json!(false);
+    out["execution"]=sim.execution();
     if out["rotary"].is_null() {
         out["rotary"] = rotary(sim);
     }

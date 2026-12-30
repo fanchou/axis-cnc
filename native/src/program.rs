@@ -1,4 +1,6 @@
 //! TCP program in the work coordinate system. Coordinates are millimetres, angles degrees.
+mod pages;
+pub use pages::Moves;
 use glam::{vec3, Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
@@ -656,7 +658,7 @@ pub struct Program {
     pub changes: Vec<crate::atc::Cycle>,
     pub magazine: Vec<usize>,
     pub pockets: usize,
-    pub moves: Vec<Motion>,
+    pub moves: Moves,
     pub flip: Option<usize>,
     pub total: f64,
     pub length: f64,
@@ -672,14 +674,17 @@ pub const MAX_PROGRAM_LINES: usize = 900_000;
 pub const MAX_PROGRAM_MOVES: usize = 1_400_000;
 impl Program {
     pub fn parse(code: &str, setup: &Setup) -> Result<Self, String> {
-        Self::parse_bound(code, setup, MAX_PROGRAM_MOVES)
+        Self::parse_bound(code, setup, MAX_PROGRAM_MOVES, None)
     }
     /// A refined replay can halve the angular increment. Keep the normal
     /// playback cap and admit up to twice the subdivisions offline only.
     pub(crate) fn refined(code: &str, setup: &Setup) -> Result<Self, String> {
-        Self::parse_bound(code, setup, 2 * MAX_PROGRAM_MOVES)
+        Self::parse_bound(code, setup, 2 * MAX_PROGRAM_MOVES, None)
     }
-    fn parse_bound(code: &str, setup: &Setup, max_moves: usize) -> Result<Self, String> {
+    pub(crate) fn segmented(code:&str,setup:&Setup)->Result<Self,String>{
+        Self::parse_bound(code,setup,MAX_PROGRAM_MOVES,Some(pages::PAGE))
+    }
+    pub(crate) fn parse_bound(code: &str, setup: &Setup, max_moves: usize,page:Option<usize>) -> Result<Self, String> {
         setup.validate()?;
         if code.len() > MAX_PROGRAM_BYTES {
             return Err(format!("程序超过 {} MB", MAX_PROGRAM_BYTES / 1_000_000));
@@ -705,7 +710,8 @@ impl Program {
             coolant: false,
             ended: false,
             line: 0,
-            blocks: vec![],
+            blocks: Moves::new(page),
+            line_start:0,
             magazine: vec![0],
             changes: vec![],
             initial_return: true,
@@ -713,6 +719,7 @@ impl Program {
         };
         for (i, line) in code.trim_start_matches('\u{feff}').lines().enumerate() {
             p.line = i + 1;
+            if p.blocks.segmented(){p.line_start=p.blocks.len();}
             if p.line > MAX_PROGRAM_LINES {
                 return Err(format!("超过 {} 万行限制", MAX_PROGRAM_LINES / 10_000));
             }
@@ -769,7 +776,7 @@ impl Program {
     fn plan(&mut self, setup: &Setup) {
         let a = setup.accel;
         let n = self.moves.len();
-        let mut speeds = vec![0.0_f32; n + 1];
+        // Store the lookahead frontier in the pages themselves.
         // Use the translation of the real spindle and both rotary axes at a
         // junction. A straight TCP move can still reverse the moving table.
         let direction = |m: &Motion| {
@@ -806,22 +813,26 @@ impl Program {
             } else {
                 (a * 0.02 / (1. - ((1. + cos) * 0.5).sqrt())).sqrt()
             };
-            speeds[i] = prev
+            self.moves[i].entry = prev
                 .cap
                 .min(cur.cap)
                 .min(corner)
-                .min((speeds[i - 1].powi(2) + 2. * a * prev.len).sqrt());
+                .min((prev.entry.powi(2) + 2. * a * prev.len).sqrt());
         }
+        let mut exit=0_f32;
         for i in (0..n).rev() {
-            speeds[i] = speeds[i].min((speeds[i + 1].powi(2) + 2. * a * self.moves[i].len).sqrt());
+            let m=&mut self.moves[i];
+            m.entry=m.entry.min((exit.powi(2)+2.*a*m.len).sqrt());
+            exit=m.entry;
         }
         let mut turns = 0.;
-        for (i, m) in self.moves.iter_mut().enumerate() {
+        for i in 0..n {
+let exit=if i+1<n {self.moves[i+1].entry}else{0.};
+let m=&mut self.moves[i];
             m.start = self.total;
             m.turns = turns;
             if m.len > 0. {
-                m.entry = speeds[i];
-                let exit = speeds[i + 1];
+
                 m.peak = m
                     .cap
                     .min((a * m.len + (m.entry * m.entry + exit * exit) * 0.5).sqrt());
@@ -947,7 +958,8 @@ struct Parser<'a> {
     coolant: bool,
     ended: bool,
     line: usize,
-    blocks: Vec<Motion>,
+    blocks: Moves,
+    line_start: usize,
     initial_return: bool,
     drill: Option<Drill>,
 }
@@ -1319,7 +1331,7 @@ impl Parser<'_> {
             self.move_to(if n == count { end } else { b }, self.mode)?;
             // Limit centripetal acceleration independently from the linear ramps.
             let radial_cap = (r * self.setup.accel).sqrt();
-            for m in &mut self.blocks[start_index..] {
+            for index in start_index..self.blocks.len() {let m=&mut self.blocks[index];
                 let delta = m.to.pos - m.from.pos;
                 let planar = delta[i].hypot(delta[j]);
                 if planar > 0. {
@@ -1357,7 +1369,7 @@ impl Parser<'_> {
             .max(turn / 1.)
             .ceil()
             .max(1.) as usize;
-        if n + self.blocks.len() > self.max_moves {
+        if n > self.max_moves.saturating_sub(self.blocks.len()-self.line_start) {
             return Err(format!(
                 "细分后超过 {} 万运动段，请分段加载",
                 self.max_moves / 10_000
@@ -1402,7 +1414,7 @@ impl Parser<'_> {
             } else {
                 0.
             });
-        if self.blocks.len() >= self.max_moves {
+        if self.blocks.len()-self.line_start >= self.max_moves {
             return Err("程序运动段过多".into());
         }
         if len > 0. || wait > 0. {
@@ -1425,7 +1437,7 @@ impl Parser<'_> {
                 peak: 0.,
                 up: 0.,
                 down: 0.,
-            });
+            })?;
         }
         self.point = to;
         Ok(())

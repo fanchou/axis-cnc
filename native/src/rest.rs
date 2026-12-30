@@ -470,18 +470,18 @@ fn trial(
     let a = program.moves.partition_point(|m| m.line < first);
     let b = program.moves.partition_point(|m| m.line < last);
     let mut result = stock.clone();
-    for m in &program.moves[a..b] {
+    for m in program.moves.range(a..b) {
         result.execute(s, m, m.to)?;
     }
     Ok(result)
 }
 
-fn checked_end(
+fn checked_end<'a>(
     stock: &Stock,
     blank: &Stock,
     s: &Setup,
     target: &Target,
-    tail: &[crate::program::Motion],
+    tail: impl Iterator<Item=&'a crate::program::Motion>,
     before: &Value,
 ) -> Result<Value, String> {
     let mut result = stock.clone();
@@ -560,7 +560,7 @@ impl Fine {
             &self.blank,
             &self.setup,
             &self.target,
-            &program.moves[self.first..],
+            program.moves.range(self.first..program.moves.len()),
             &self.before,
         )
         .map_err(|e| format!("加密网格 · {e}"))?;
@@ -778,13 +778,13 @@ fn preview_with_stock(
     // Filtering changes the rapid spans between independent strokes.
     // Run every link again from the unmodified terminal stock.
     drop(scratch);
-    let extra = &program.moves[old.len()..];
+    let extra = program.moves.range(old.len()..program.moves.len());
     let after = checked_end(
         &current.stock,
         current.blank(),
         &setup,
         target,
-        extra,
+        program.moves.range(old.len()..program.moves.len()),
         &before,
     )?;
     let fine = fine
@@ -796,14 +796,14 @@ fn preview_with_stock(
     }
     let flow=opts.flow.map(|g|{
         let mut counts=[0usize;3];
-        for m in extra.iter().filter(|m| (1..=3).contains(&m.kind)&&m.from.pos!=m.to.pos) {
+        for m in program.moves.range(old.len()..program.moves.len()).filter(|m| (1..=3).contains(&m.kind)&&m.from.pos!=m.to.pos) {
             let a=m.from.a!=m.to.a;let c=m.from.c!=m.to.c;
             counts[usize::from(a)+usize::from(c)]+=1;
         }
         json!({"step":opts.step,"scallop":g.scallop,"lead":g.lead,"lean":g.lean,"joint":counts[2],"single":counts[1],"fixed":counts[0]})
     });
     Ok(
-        json!({"flow":flow,"tool":tool,"setup":setup,"code":code,"start":extra[0].start,"seconds":program.total-sim.program.total,
+        json!({"flow":flow,"tool":tool,"setup":setup,"code":code,"start":program.moves[old.len()].start,"seconds":program.total-sim.program.total,
         "before":before,"after":after,"gain":gain,"strokes":kept,"omitted":candidates-runs.len(),
         "blocked":blocked,"reason":reason,"light":light,"fine":fine,
         "segments":extra.len(),"cycles":program.changes.len()-sim.program.changes.len()}),
@@ -873,7 +873,7 @@ pub(crate) fn scope(sim: &Simulation, source: &str, input: &Value) -> Result<Val
         return Err("补切范围无效".into());
     }
     let moves = &sim.program.moves;
-    let tail = &moves[moves.partition_point(|m| m.line < from)..];
+    let first=moves.partition_point(|m|m.line<from);let tail=moves.range(first..moves.len());
     let mut tools = std::collections::BTreeSet::new();
     let mut fixed = true;
     for m in tail {
@@ -884,7 +884,7 @@ pub(crate) fn scope(sim: &Simulation, source: &str, input: &Value) -> Result<Val
     }
     let home = moves.last().ok_or("缺少退刀位置")?.to;
     Ok(
-        json!({"end_line":end, "moves":tail.len(), "tools":tools, "fixed":fixed,
+        json!({"end_line":end, "moves":moves.len()-first, "tools":tools, "fixed":fixed,
         "home":[home.pos.x,home.pos.y,home.pos.z,home.a,home.c]}),
     )
 }
@@ -1083,9 +1083,9 @@ pub(crate) fn automatic(
         return Err("预演负载超过设定能力，未更改程序".into());
     }
     let pos = first.program.moves.len();
-    let extra = &candidate.program.moves[pos..];
+    let extra = candidate.program.moves.range(pos..candidate.program.moves.len());
     let gain = metric(&before, "residual_mm3") - metric(&last, "residual_mm3");
-    let mut answer = json!({"tool":tool,"setup":candidate.setup,"start":extra[0].start,
+    let mut answer = json!({"tool":tool,"setup":candidate.setup,"start":candidate.program.moves[pos].start,
         "seconds":candidate.program.total-first.program.total,"before":before,"after":last,"gain":gain,
         "reason":reason,"stages":stages,"trials":trials,"segments":extra.len(),"cycles":candidate.program.changes.len()-first.program.changes.len(),
         "fine":{"pitch":fs.pitch,"before":fine_before,"after":fine_last,"segments":fine.program.moves.len()},

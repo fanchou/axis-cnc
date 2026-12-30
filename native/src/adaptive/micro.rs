@@ -3,6 +3,7 @@
 use super::*;
 use crate::{program::Motion, sweep};
 const MAX_MICRO_RAYS: usize = 6_400_000;
+pub(super) const BATCH:usize=MAX_MICRO_RAYS/(BLOCK*10*BLOCK*10);
 const LIMIT_UM: f64 = 20.;
 
 pub(crate) fn micro(
@@ -16,7 +17,7 @@ pub(crate) fn micro(
     let first = moves.iter().position(uses).ok_or("未执行微刀")?;
     if sim.custom
         || sim.program.flip.is_some_and(|k| first <= k)
-        || !moves[first..].iter().all(uses)
+        || !moves.range(first..moves.len()).all(uses)
     {
         return Err("微刀仅支持原始毛坯、末次翻面后的连续末工序".into());
     }
@@ -91,7 +92,7 @@ pub(super) fn tiles(
     let extent = stock.step * BLOCK as f32;
     let grid = |xy: Vec2| ((xy - stock.origin) / extent).floor().as_uvec2();
     let mut refs = 0usize;
-    for (i, m) in sim.program.moves[first..].iter().enumerate() {
+    for (i, m) in sim.program.moves.range(first..sim.program.moves.len()).enumerate() {
         let (bodies, cut) = parts(&setup, m);
         let mut mark = |s: &sweep::Sweep| -> Result<(), String> {
             if s.min.z >= 0. || s.max.z < stock.floor {
@@ -133,7 +134,7 @@ pub(super) fn tiles(
     let order: Vec<_> = (0..regions.len())
         .filter(|&k| !regions[k].moves.is_empty())
         .collect();
-    if order.is_empty() || order.len() * (BLOCK * factor).pow(2) > MAX_MICRO_RAYS {
+    if order.is_empty() || (!sim.program.moves.segmented() && order.len() * (BLOCK * factor).pow(2) > MAX_MICRO_RAYS) {
         return Err("微刀窗口为空或全覆盖超过容量，不能降采样".into());
     }
     Ok(order)
@@ -146,9 +147,9 @@ pub(super) fn apply(
     result: &mut Measure,
 ) -> Result<(), String> {
     let setup = local_setup(sim);
-    let tail = &sim.program.moves[first..];
+
     for &i in &region.moves {
-        let m = &tail[i];
+        let m = &sim.program.moves[first+i];
         let (bodies, cut) = parts(&setup, m);
         for (body, name) in &bodies[usize::from(cut)..] {
             if grid.stock_hits(body, 0.00001, false) {
@@ -173,33 +174,37 @@ pub(super) fn apply(
     }
     Ok(())
 }
-pub(super) fn finish(
-    sim: &Simulation,
-    target: &Target,
-    first: usize,
-    windows: &[Measure],
-    after: &Measure,
-    pitch: glam::DVec2,
-) -> Result<Value, String> {
-    let tail = &sim.program.moves[first..];
-    let mut removed = vec![0.; tail.len()];
-    let mut before = Measure::default();
+#[derive(Default)]
+pub(super) struct Totals {
+    removed:Vec<f64>, before:Measure, pub batches:Vec<Value>, tiles:usize,
+}
+impl Totals {
+pub(super) fn add(&mut self, windows:&[Measure],count:usize)->Result<(),String>{
+    let rays=windows.iter().map(|w|w.rays).sum::<usize>();
+    if rays==0 || rays>MAX_MICRO_RAYS {return Err("微刀窗口批次超过预算".into())}
+    self.batches.push(json!({"start":self.tiles,"tiles":windows.len(),"rays":rays}));
+    self.tiles+=windows.len();
+    self.removed.resize(count,0.);
     for w in windows {
-        let b = w.before.as_ref().ok_or("缺少微刀前置库存")?;
-        before.out_high += b.out_high;
-        before.out_deep += b.out_deep;
-        before.over += b.over;
-        before.left += b.left;
-        for &(i, v) in &w.removed {
-            removed[i] += v;
-        }
+        let b=w.before.as_ref().ok_or("缺少微刀前置库存")?;
+        self.before.out_high+=b.out_high;
+        self.before.out_deep+=b.out_deep;
+        self.before.over+=b.over;
+        self.before.left+=b.left;
+        for &(i,v) in &w.removed{self.removed[i]+=v;}
     }
+    Ok(())
+}
+}
+pub(super) fn finish(sim:&Simulation,target:&Target,first:usize,totals:Totals,after:&Measure,pitch:glam::DVec2)->Result<Value,String>{
+    let tail=sim.program.moves.range(first..sim.program.moves.len());
+    let Totals{removed,before,batches,tiles}=totals;
     let mut flex = 0_f64;
     let mut load = 0_f64;
     let mut at = 0;
     let mut force = 0.;
     let mut total = 0.;
-    for (m, volume) in tail.iter().zip(removed) {
+    for (m, volume) in tail.zip(removed) {
         if volume <= 0. {
             continue;
         }
@@ -227,7 +232,7 @@ pub(super) fn finish(
     let guard = crate::ball_cam::guard::audit(
         sim,
         target,
-        tail[0].line,
+        sim.program.moves[first].line,
         0.002 + flex.min(LIMIT_UM) / 1000.,
     )?;
     let safe = total > 0.
@@ -240,7 +245,7 @@ pub(super) fn finish(
         && after.over <= before.over + 1e-9
         && after.out_high <= before.out_high;
     Ok(
-        json!({"tiles":windows.len(),"rays":after.rays,"step":pitch.to_array(),"complete":true,"sweep":guard,
+        json!({"tiles":tiles,"batches":batches,"rays":after.rays,"step":pitch.to_array(),"complete":true,"sweep":guard,
        "removed_mm3":total,"peak_force_n":force,"peak_load":load,"peak_um":flex,"peak_line":at,"limit_um":LIMIT_UM,
        "before":[before.out_high,before.out_deep],"outside":[after.out_high,after.out_deep],
        "deep":after.deep,"missing_mm3":after.over,"prior_missing_mm3":before.over,"residual_mm3":after.left,
