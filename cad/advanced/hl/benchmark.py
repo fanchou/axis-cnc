@@ -18,14 +18,18 @@ CASES = IMPORTED + BUNDLED
 GOLDEN = json.loads(Path(__file__).with_name('baseline.json').read_bytes())
 
 
-def source_for(lib, key):
+TARGETS = json.loads(Path(__file__).with_name('targets.json').read_bytes())
+
+
+def source_for(lib, key, parent=False):
     if key in BUNDLED:
-        return isolated(lib, 'sample', 180, key=key, optimized=key != 'plate')['data']
+        return isolated(lib, 'sample', 180, key=key, optimized=key != 'plate',
+                        hl_parent=parent)['data']
     raw = json.loads((HERE / 'validation' / f'{key}.axis').read_bytes())
     return isolated(lib, 'import', 180, **{k: raw[k] for k in ('code', 'geometry', 'setup')})['data']
 
 
-def check(key, source, replay, probes=None):
+def check(key, source, replay, probes=None, *, repaired=False):
     v = replay['report']
     f = v['refine']
     decision = assess(replay, source, probes=probes)
@@ -33,6 +37,9 @@ def check(key, source, replay, probes=None):
     expected = {'impeller': 'BLOCKED', 'yoke': 'REST_REQUIRED'}.get(key, 'SIM_QUALIFIED')
     prior = GOLDEN['cases'][key]
     sweep = None if v['routing'] is None else v['routing']['sweep']
+    if repaired:
+        prior = TARGETS[key]
+        expected = 'SIM_QUALIFIED' if prior['qualified'] else 'REST_REQUIRED'
     # A known negative control must remain blocked for the same reasons.
     # Require an explicit baseline review for any toolpath/fixture change.
     normal = {k: v['normal'][k] for k in ('high', 'deep', 'unresolved')}
@@ -42,7 +49,8 @@ def check(key, source, replay, probes=None):
                  for r, limit in zip((v, f), prior[name], strict=True))
     checks = dict(
         gate=gate == expected,
-        known_block=(key != 'impeller' or set(decision['reasons']) == {'ROUTING', 'normal_UNRESOLVED'}),
+        known_block=(decision['reasons'] == [] if repaired else
+                     key != 'impeller' or set(decision['reasons']) == {'ROUTING', 'normal_UNRESOLVED'}),
         project=prior['project'] == replay['project'] and prior['segments'] == replay['segments'],
         timing=abs(prior['seconds'] - replay['total']) < .001,
         flex=abs(prior['flex_um'] - v['process']['flex_um']) < .001,
@@ -62,13 +70,47 @@ def check(key, source, replay, probes=None):
         sweep=sweep == prior['sweep'],
         loads=max(v['process']['ratio'], f['peak_load']) <= 1,
         qualified=v['qualified'] is prior['qualified'])
+    if repaired:
+        checks['all_views'] = {k: decision['metrics']['high'][k] for k in prior['high']} == prior['high']
     return dict(key=key, gate=gate, reasons=decision['reasons'],
                 probes=replay.get('probes'), project=replay['project'], qualified=v['qualified'],
                 residual=[round(r['solid']['residual_mm3'], 6) for r in (v, f)],
                 missing=[round(r['solid']['missing_mm3'], 6) for r in (v, f)],
-                outside=outside, normal=normal, sweep=sweep,
+                outside=outside, normal=normal, sweep=sweep, high=decision['metrics'].get('high'),
                 segments=replay['segments'], seconds=round(replay['total'], 4),
                 failed=[k for k, valid in checks.items() if not valid])
+
+
+def paired(key, parent, before, source, after, probes=None):
+    """The two original negative controls still have to reproduce, including the T9 failure."""
+    original = check(key, parent, before, probes)
+    candidate = check(key, source, after, probes, repaired=True)
+    candidate['parent'] = original
+    old = assess(before, parent, probes=probes)['metrics']
+    decision = assess(after, source, probes=probes, before=old)
+    a, b = parent['setup'], source['setup']
+    v, w = before['report'], after['report']
+    extra = TARGETS[key]['added_tools']
+    checks = dict(
+        original=not original['failed'],
+        geometry_locked=source['geometry'] == parent['geometry'],
+        setup_locked=b == dict(a, tools=a['tools'] + extra),
+        feedback=decision['verdict'] in ('PROGRESS', 'SIM_QUALIFIED'),
+        continuous=candidate['sweep']['passed'] is True and candidate['sweep']['blocked'] == 0
+        and candidate['sweep']['margin_mm'] == .002,
+        lower_residual=all(x - y >= .001 for x, y in zip(old['residual'],
+                            decision['metrics']['residual'], strict=True)),
+        lower_outside=all(candidate['high'][k] < original['high'][k]
+                          for k in ('base', 'fine', 'x', 'y', 'adaptive')),
+        no_new_shortage=all(y <= x + 1e-6 for x, y in zip(old['missing'],
+                             decision['metrics']['missing'], strict=True)),
+        normal_resolved=candidate['normal']['unresolved'] == 0,
+        load=w['process']['ratio'] <= v['process']['ratio'] + 1e-8
+        and w['refine']['peak_load'] <= v['refine']['peak_load'] + 1e-8,
+        deflection=w['process']['flex_um'] <= v['process']['flex_um'] + 1e-6)
+    candidate['failed'].extend(k for k, valid in checks.items() if not valid)
+    candidate['feedback'] = decision['verdict']
+    return candidate
 
 
 def main():
@@ -101,7 +143,15 @@ def main():
             if result['engine'] != engine:
                 raise ValueError('engine changed')
             (out / f'{key}.json').write_bytes(encode(result))
-            row = check(key, source, result['data'], probes)
+            if key in ('yoke', 'impeller'):
+                parent = source_for(lib, key, parent=True)
+                base = isolated(lib, 'inspect', 1200, source=parent, probes=probes)
+                if base['engine'] != engine:
+                    raise ValueError('parent engine changed')
+                (out / f'{key}-parent.json').write_bytes(encode(base))
+                row = paired(key, parent, base['data'], source, result['data'], probes)
+            else:
+                row = check(key, source, result['data'], probes)
         except Exception as exc:
             traceback.print_exc()
             row = dict(key=key, failed=[str(exc)])

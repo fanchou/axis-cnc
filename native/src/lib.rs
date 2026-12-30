@@ -1895,6 +1895,9 @@ impl Renderer {
             let (mut setup, mut code, preform) = workpieces::prepare(item)?;
             if input["optimized"] == true {
                 optimized = workpieces::enhance(item, &mut setup, &mut code)?;
+                if optimized && input["hl_parent"] != true {
+                    workpieces::repair(item, &mut setup, &mut code)?;
+                }
             }
             setup.material = item.material.into();
             blank = preform;

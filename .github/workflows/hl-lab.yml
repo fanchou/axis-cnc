@@ -1,4 +1,4 @@
-name: Rest machining lab engine (profile trials)
+name: Rest machining lab engine
 on:
   push:
     branches: [feat/hl-rest-routing]

@@ -6,7 +6,7 @@
 use super::{guard, BallIndex};
 use crate::{
     cam::Target,
-    program::{Point, Profile, Setup, Tool},
+    program::{Point, Setup, Tool},
     sweep,
 };
 use glam::DVec3;
@@ -99,12 +99,7 @@ fn solve_curve(opts: &SolverOpts<'_>, curve: &[[f64; 6]]) -> (Vec<Vec<[f64; 5]>>
     if n < 2 {
         return (vec![], 0, n);
     }
-    // V curves supply a programmed tip and a preferred direction, not a ball contact.
-    let r = if tool.profile == Profile::V {
-        0.
-    } else {
-        tool.diameter as f64 * 0.5
-    };
+    let r = tool.diameter as f64 * 0.5;
     let taper_sin = if tool.taper > 0. {
         (tool.taper as f64).to_radians().sin()
     } else {
@@ -292,8 +287,8 @@ pub(crate) fn solve(setup: &Setup, target: &Target, input: &Value) -> Result<Val
         .position(|t| t.id == tool_id)
         .ok_or("未找到指定刀号")?;
     let tool = &setup.tools[tool_idx];
-    if !tool.ball && !(tool.profile == Profile::V && input["tip_curve"] == true) {
-        return Err("连续五轴刀轴求解器需要球刀或显式指定刀尖轨迹的 V 刀".into());
+    if !tool.ball {
+        return Err("连续五轴刀轴求解器目前需要球刀或锥度球刀".into());
     }
     let gap = input["gap"].as_f64().unwrap_or(0.003).clamp(0.0005, 1.0);
     let allowance = input["allowance"].as_f64().unwrap_or(0.008).clamp(0.0, 2.0);

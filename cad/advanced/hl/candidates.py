@@ -26,9 +26,9 @@ def assembly(setup, recipe):
     tools = [t for t in setup['tools'] if t['id'] == tid]
     require(type(tid) is int and len(tools) == 1, 'tool not registered')
     t = tools[0]
-    require(t['profile'] == 'standard' and t['taper'] == 0, 'unsupported tool profile')
+    require(t['profile'] == 'standard' and number(t['taper'], 0, 30), 'unsupported tool profile')
     if op == 'rest_auto':
-        require(mode != 'simultaneous' and t['ball'], 'indexed ball tool required')
+        require(mode != 'simultaneous' and t['ball'] and t['taper'] == 0, 'indexed ball tool required')
         matches = [x for x in setup['tools'] if x['ball'] and
                    all(t[k] == x[k] for k in DIMENSIONS)]
         require(len(matches) == 1, 'ambiguous assembly')

@@ -1,0 +1,313 @@
+{
+  "yoke": {
+    "selected": "fast",
+    "trials": [
+      {
+        "label": "y2",
+        "parent": "219f1b7fb02c0de22dd38ee7da7489bb5a15748c73339f3e10fc4d97ddfcd7ef",
+        "project": "01009cc36b1e4a58f93813de07b55b392297af2211faacc8f6766d3578f926da",
+        "verdict": "PROGRESS",
+        "reasons": [],
+        "metrics": {
+          "high": {
+            "normal": 0,
+            "bores": 0,
+            "base": 0,
+            "fine": 0,
+            "x": 23,
+            "y": 18,
+            "x_fine": 0,
+            "y_fine": 0,
+            "adaptive": 72
+          },
+          "residual": [
+            242.03705386660295,
+            252.02747394661128
+          ],
+          "missing": [
+            0.0,
+            0.0
+          ],
+          "cycle_s": 60508.4567622164
+        },
+        "remaining": {
+          "base": 0.0,
+          "fine": 0.0,
+          "x": 0.06552706552706553,
+          "y": 0.13333333333333333,
+          "x_fine": 0.0,
+          "y_fine": 0.0,
+          "adaptive": 0.08071748878923767,
+          "normal": 0.0,
+          "bores": 0.0
+        },
+        "gain": [
+          3.02131450176239,
+          6.713424444198608
+        ],
+        "sweep_moves": 34503
+      },
+      {
+        "label": "y3",
+        "parent": "219f1b7fb02c0de22dd38ee7da7489bb5a15748c73339f3e10fc4d97ddfcd7ef",
+        "project": "bfd92003bb6855ec1516c31b7c892b1631e192a049b4a0f43cf3c7e9aa1871aa",
+        "verdict": "SIM_QUALIFIED",
+        "reasons": [],
+        "metrics": {
+          "high": {
+            "normal": 0,
+            "bores": 0,
+            "base": 0,
+            "fine": 0,
+            "x": 0,
+            "y": 0,
+            "x_fine": 0,
+            "y_fine": 0,
+            "adaptive": 0
+          },
+          "residual": [
+            240.42958621523576,
+            250.26919349054515
+          ],
+          "missing": [
+            0.0,
+            0.0
+          ],
+          "cycle_s": 63975.53836321959
+        },
+        "remaining": {
+          "base": 0.0,
+          "fine": 0.0,
+          "x": 0.0,
+          "y": 0.0,
+          "x_fine": 0.0,
+          "y_fine": 0.0,
+          "adaptive": 0.0,
+          "normal": 0.0,
+          "bores": 0.0
+        },
+        "gain": [
+          4.628782153129578,
+          8.47170490026474
+        ],
+        "sweep_moves": 36002
+      },
+      {
+        "label": "fast",
+        "parent": "219f1b7fb02c0de22dd38ee7da7489bb5a15748c73339f3e10fc4d97ddfcd7ef",
+        "project": "5dc3156bcaede4796c7bfe24b6706120ff4b95743805e32f602c3603b3cc27db",
+        "verdict": "SIM_QUALIFIED",
+        "reasons": [],
+        "metrics": {
+          "high": {
+            "normal": 0,
+            "bores": 0,
+            "base": 0,
+            "fine": 0,
+            "x": 0,
+            "y": 0,
+            "x_fine": 0,
+            "y_fine": 0,
+            "adaptive": 0
+          },
+          "residual": [
+            240.42958621523576,
+            250.26919349054515
+          ],
+          "missing": [
+            0.0,
+            0.0
+          ],
+          "cycle_s": 57855.66265779862
+        },
+        "remaining": {
+          "base": 0.0,
+          "fine": 0.0,
+          "x": 0.0,
+          "y": 0.0,
+          "x_fine": 0.0,
+          "y_fine": 0.0,
+          "adaptive": 0.0,
+          "normal": 0.0,
+          "bores": 0.0
+        },
+        "gain": [
+          4.628782153129578,
+          8.47170490026474
+        ],
+        "sweep_moves": 36002
+      }
+    ]
+  },
+  "impeller": {
+    "selected": "cw",
+    "trials": [
+      {
+        "label": "fix",
+        "parent": "7a0117597e740971f2fc47fb45aa5e4f3af81c0aeec8e229bedbf44f59a63864",
+        "project": "4eac65c5657c964ac32ad7cf0230f521460b8bfa2df90e16ed7ddc7d2a14cf64",
+        "verdict": "INCOMPLETE",
+        "reasons": [
+          "normal_UNRESOLVED"
+        ],
+        "metrics": {
+          "high": {
+            "normal": 180,
+            "bores": 0,
+            "base": 8103,
+            "fine": 32529,
+            "x": 4057,
+            "y": 4326,
+            "x_fine": 258,
+            "y_fine": 295,
+            "adaptive": 93216
+          },
+          "residual": [
+            816.9966125244173,
+            843.3991648322083
+          ],
+          "missing": [
+            0.0,
+            1.4096498489379883e-05
+          ],
+          "cycle_s": 175912.31972962504
+        }
+      },
+      {
+        "label": "seam",
+        "parent": "7a0117597e740971f2fc47fb45aa5e4f3af81c0aeec8e229bedbf44f59a63864",
+        "project": "9323a4bab3d8fe514c45e917bae4e618547362cc0974eb38d67dfbc0ccb6b2a4",
+        "verdict": "PROGRESS",
+        "reasons": [],
+        "metrics": {
+          "high": {
+            "normal": 147,
+            "bores": 0,
+            "base": 4386,
+            "fine": 17628,
+            "x": 3516,
+            "y": 3559,
+            "x_fine": 0,
+            "y_fine": 175,
+            "adaptive": 55318
+          },
+          "residual": [
+            749.1881844753298,
+            775.1977963214852
+          ],
+          "missing": [
+            0.0,
+            1.4096498489379883e-05
+          ],
+          "cycle_s": 178135.92901086205
+        },
+        "remaining": {
+          "base": 0.5412810070344317,
+          "fine": 0.5419164437886194,
+          "x": 0.8666502341631748,
+          "y": 0.8226999537679149,
+          "x_fine": 0.0,
+          "y_fine": 0.5932203389830508,
+          "adaptive": 0.5934388946103674,
+          "normal": 0.8166666666666667,
+          "bores": 0.0
+        },
+        "gain": [
+          67.80842804908752,
+          68.20136851072311
+        ],
+        "sweep_moves": 265031
+      },
+      {
+        "label": "combo",
+        "parent": "7a0117597e740971f2fc47fb45aa5e4f3af81c0aeec8e229bedbf44f59a63864",
+        "project": "811787798230e975be0f2144f43a9cd6b5dc471672695b93f257c98699b22e13",
+        "verdict": "PROGRESS",
+        "reasons": [],
+        "metrics": {
+          "high": {
+            "normal": 138,
+            "bores": 0,
+            "base": 4030,
+            "fine": 16194,
+            "x": 3356,
+            "y": 3328,
+            "x_fine": 0,
+            "y_fine": 84,
+            "adaptive": 50943
+          },
+          "residual": [
+            741.7026639932665,
+            767.6284220880009
+          ],
+          "missing": [
+            0.0,
+            1.4096498489379883e-05
+          ],
+          "cycle_s": 179529.60592373463
+        },
+        "remaining": {
+          "base": 0.49734666173022335,
+          "fine": 0.497832703126441,
+          "x": 0.827212225782598,
+          "y": 0.7693018955154878,
+          "x_fine": 0.0,
+          "y_fine": 0.2847457627118644,
+          "adaptive": 0.5465048918640577,
+          "normal": 0.7666666666666667,
+          "bores": 0.0
+        },
+        "gain": [
+          75.29394853115082,
+          75.77074274420738
+        ],
+        "sweep_moves": 264544
+      },
+      {
+        "label": "cw",
+        "parent": "7a0117597e740971f2fc47fb45aa5e4f3af81c0aeec8e229bedbf44f59a63864",
+        "project": "45569c030438a7eebf7b4a6cde3c25dae714206806ac9f3e60a485779a85a2ae",
+        "verdict": "PROGRESS",
+        "reasons": [],
+        "metrics": {
+          "high": {
+            "normal": 57,
+            "bores": 0,
+            "base": 4012,
+            "fine": 16153,
+            "x": 1778,
+            "y": 1771,
+            "x_fine": 0,
+            "y_fine": 84,
+            "adaptive": 50775
+          },
+          "residual": [
+            725.7841977829012,
+            752.646164766524
+          ],
+          "missing": [
+            0.0,
+            1.4096498489379883e-05
+          ],
+          "cycle_s": 180639.29484468515
+        },
+        "remaining": {
+          "base": 0.4951252622485499,
+          "fine": 0.4965722893418181,
+          "x": 0.4382548681291595,
+          "y": 0.40938511326860844,
+          "x_fine": 0.0,
+          "y_fine": 0.2847457627118644,
+          "adaptive": 0.5447026261585994,
+          "normal": 0.31666666666666665,
+          "bores": 0.0
+        },
+        "gain": [
+          91.21241474151611,
+          90.75300006568432
+        ],
+        "sweep_moves": 267707
+      }
+    ]
+  }
+}

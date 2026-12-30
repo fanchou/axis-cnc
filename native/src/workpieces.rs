@@ -329,6 +329,19 @@ pub(crate) fn enhance(part: &Part, setup: &mut Setup, code: &mut String) -> Resu
     Ok(true)
 }
 
+/// Frozen, signature-bound offline candidates. The inspection report alone
+/// determines qualification. Keep the parent available for paired replays.
+pub(crate) fn repair(part: &Part, setup: &mut Setup, code: &mut String) -> Result<(), String> {
+    let plan = match part.key {
+        "yoke" => include_str!("../../cad/advanced/hl/repairs/yoke.json"),
+        "impeller" => include_str!("../../cad/advanced/hl/repairs/impeller.json"),
+        _ => return Ok(()),
+    };
+    apply_edits(plan, setup, code)?;
+    setup.validate()?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

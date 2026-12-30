@@ -5,7 +5,10 @@ on:
     paths:
       - '.github/workflows/hl-benchmark.yml'
       - 'cad/advanced/hl/benchmark.py'
-      - 'cad/advanced/hl/baseline.json'
+      - 'cad/advanced/hl/*.json'
+      - 'cad/advanced/hl/repairs/**'
+      - 'cad/advanced/hl/repair.py'
+      - 'cad/advanced/hl/candidates.py'
       - 'cad/advanced/hl/evidence.py'
       - 'cad/advanced/hl/replay.py'
       - 'cad/advanced/hl/manifest.py'

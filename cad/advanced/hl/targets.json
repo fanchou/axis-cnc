@@ -1,0 +1,118 @@
+{
+  "yoke": {
+    "project": "5dc3156bcaede4796c7bfe24b6706120ff4b95743805e32f602c3603b3cc27db",
+    "segments": 337583,
+    "seconds": 57855.6627,
+    "qualified": true,
+    "missing": [
+      0.0,
+      0.0
+    ],
+    "residual": [
+      240.429586,
+      250.269193
+    ],
+    "normal": {
+      "high": 0,
+      "deep": 0,
+      "unresolved": 0
+    },
+    "outside": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "sweep": {
+      "blocked": 0,
+      "first": null,
+      "margin_mm": 0.002,
+      "moves": 36002,
+      "passed": true,
+      "rotary": 3916
+    },
+    "flex_um": 47.040042,
+    "high": {
+      "normal": 0,
+      "bores": 0,
+      "base": 0,
+      "fine": 0,
+      "x": 0,
+      "y": 0,
+      "x_fine": 0,
+      "y_fine": 0,
+      "adaptive": 0
+    },
+    "added_tools": [
+      {
+        "angle": 0.0,
+        "ball": false,
+        "corner": 0.0,
+        "diameter": 0.4000000059604645,
+        "flute": 68.0,
+        "holder": 22.0,
+        "id": 12,
+        "length": 82.0,
+        "profile": "standard",
+        "shank": 10.0,
+        "taper": 1.7999999523162842,
+        "teeth": 2,
+        "tip": 0.0
+      }
+    ]
+  },
+  "impeller": {
+    "project": "45569c030438a7eebf7b4a6cde3c25dae714206806ac9f3e60a485779a85a2ae",
+    "segments": 1394142,
+    "seconds": 180639.2948,
+    "qualified": false,
+    "missing": [
+      0.0,
+      1.4e-05
+    ],
+    "residual": [
+      725.784198,
+      752.646165
+    ],
+    "normal": {
+      "high": 57,
+      "deep": 0,
+      "unresolved": 0
+    },
+    "outside": [
+      [
+        4012,
+        0
+      ],
+      [
+        16153,
+        0
+      ]
+    ],
+    "sweep": {
+      "blocked": 0,
+      "first": null,
+      "margin_mm": 0.002,
+      "moves": 267707,
+      "passed": true,
+      "rotary": 150887
+    },
+    "flex_um": 47.040474,
+    "high": {
+      "normal": 57,
+      "bores": 0,
+      "base": 4012,
+      "fine": 16153,
+      "x": 1778,
+      "y": 1771,
+      "x_fine": 0,
+      "y_fine": 84,
+      "adaptive": 50775
+    },
+    "added_tools": []
+  }
+}

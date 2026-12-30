@@ -4,7 +4,7 @@ use crate::{
     audit,
     ball_cam::{guard, BallIndex},
     cam::Target,
-    program::{Profile, Program, Setup},
+    program::{Program, Setup},
     sim::Simulation,
     stock::Stock,
 };
@@ -185,8 +185,8 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
             .setup
             .tools
             .iter()
-            .find(|t| t.id == id && matches!(t.profile, Profile::Standard | Profile::V))
-            .ok_or("应使用已安装的球刀、平底刀或 V 刀")?;
+            .find(|t| t.id == id && t.profile == crate::program::Profile::Standard)
+            .ok_or("应使用已安装的球刀或平底刀")?;
         let prefix = format!("(HUB REST T{id})\nG90 G21 G17\nT{id} M6\nM3 S10500\nM8\n");
         let mut trial = Trial {
             idx: &idx,
