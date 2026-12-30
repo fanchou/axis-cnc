@@ -6,6 +6,8 @@ on:
       - '.github/workflows/hl-agent.yml'
       - 'cad/advanced/hl/agent.py'
       - 'cad/advanced/hl/proposals.py'
+      - 'cad/advanced/hl/reach.py'
+      - 'cad/advanced/hl/shadow/automatic.json'
       - 'cad/advanced/hl/repairs/impeller.json'
       - 'native/**'
   workflow_dispatch:

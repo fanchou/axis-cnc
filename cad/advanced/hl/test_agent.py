@@ -96,3 +96,34 @@ class SearchTests(unittest.TestCase):
     def test_cannot_accept_unsafe_high_gain_route(self):
         with self.assertRaisesRegex(ValueError, 'invalid route'):
             self.trial(blocked=1)
+
+
+class ReachTests(unittest.TestCase):
+    def test_plane_bound_is_one_sided(self):
+        from .reach import cylinder_obstructed
+        bound = cylinder_obstructed(-.36, .11)
+        self.assertGreater(bound['lower_mm'], .11)
+        self.assertIsNone(cylinder_obstructed(0., .11))
+
+    def test_invalid_tool_or_short_triangle_cannot_prove_limit(self):
+        from .reach import obstruction
+        # Base Z=0 with free space above. The second face leans over the base.
+        a, b = [-2., 0., 0.], [2., 0., 0.]
+        tri = np.array([[a, b, [0., 3., 0.]], [b, a, [0., 1.5, 3.]]])
+        job = copy.deepcopy(SRC)
+        ground = dict(left_mm=.05, spans=[[0., .09, .05, .09]])
+        with patch('cad.advanced.hl.reach.mesh', return_value=tri):
+            proof = obstruction(job, ground)
+            self.assertTrue(proof)
+            job['setup']['tools'][0]['diameter'] = .1
+            self.assertIsNone(obstruction(job, ground))
+        with patch('cad.advanced.hl.reach.mesh', return_value=tri * .1):
+            self.assertIsNone(obstruction(SRC, ground))
+
+    def test_two_distinct_replays_must_agree(self):
+        from .agent import confirm
+        a = dict(project='p1', point=[1., 0., 0.], faces=[0, 1], tools={1: 'flat'})
+        self.assertFalse(confirm(None, a))
+        self.assertFalse(confirm(a, a))
+        self.assertFalse(confirm(a, dict(a, project='p2', point=[2., 0., 0.])))
+        self.assertTrue(confirm(a, dict(a, project='p2')))

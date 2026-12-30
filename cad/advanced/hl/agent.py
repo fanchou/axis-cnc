@@ -8,6 +8,7 @@ from .candidates import assembly, require
 from .evidence import assess
 from .experiment import write_new
 from .proposals import mesh, propose
+from .reach import obstruction
 from .replay import Axis, digest, encode, file_hash, inspect, isolated
 
 # Host permissions. Neither the generator nor any learned scores can edit these.
@@ -50,6 +51,15 @@ def generate(axis, source, regions, coarse, fine, segments, tool_id, budget, out
         if any(t['params'] == params for t in history):
             params['budget'] = max(12, params['budget'] // 2)
             params['reach'] = max(1., params['reach'] * .5)
+        # Use measured remaining parser capacity to cap the batch, then check the actual NC.
+        room = MAX_SEGMENTS - segments
+        cap = max(1, (room - 96) // 110)
+        if room < 2500:
+            params['budget'] = min(params['budget'], cap)
+            if history and history[-1]['rejected'] == 'MOVE_LIMIT':
+                params['budget'] = max(1, history[-1]['params']['budget'] // 2)
+            if index == 2:
+                params['reach'] = 4.
         traces, seeds = propose(triangles, regions['spans'], tool['diameter'], setup['pitch'], **params)
         row = dict(index=index, params=params, traces=len(traces), seeds=seeds,
                    covered=0, blocked=0, rejected='NO_CONTACT')
@@ -91,48 +101,93 @@ def generate(axis, source, regions, coarse, fine, segments, tool_id, budget, out
     return sorted(candidates, key=lambda x: (-quality(x[0]), x[0]['route']['seconds']))
 
 
-def run(lib, out, *, budget=3, verify=2):
-    require(1 <= verify <= 3 and 1 <= budget <= 3, 'verification budget')
+def confirm(first, second):
+    """The obstruction must survive two distinct, successful whole-stock replays."""
+    return (first is not None and second is not None and first['project'] != second['project']
+            and all(first[k] == second[k] for k in ('faces', 'point', 'tools')))
+
+
+def checked_step(lib, engine, source, before, prefix, start, candidates, directory):
+    record = dict(parent=digest(source), checked=[], selected=None, verdict='NO_SOLUTION')
+    for row, recipe, code in candidates:
+        project = dict(source, code=prefix + code)
+        result = isolated(lib, 'inspect', 1200, source=project, start=start)
+        require(result['engine'] == engine, 'engine changed')
+        replay = result['data']
+        decision = assess(replay, project, recipe=recipe, before=before['metrics'])
+        report = replay['report']
+        require(replay['segments'] <= MAX_SEGMENTS and report['routing'] is not None,
+                'missing motion evidence')
+        write_new(directory / f"after-{row['index']}.json", replay)
+        record['checked'].append(dict(index=row['index'], project=digest(project), **decision))
+        if decision['verdict'] in ('PROGRESS', 'SIM_QUALIFIED'):
+            record.update(selected=row['index'], verdict=decision['verdict'])
+            return record, project, replay
+        if decision['verdict'] == 'INCOMPLETE':
+            record['verdict'] = 'INCOMPLETE'
+            break
+    return record, None, None
+
+
+def run(lib, out, *, budget=3):
+    """Only an independently inspected improvement becomes the next stock."""
+    require(1 <= budget <= 3, 'proposal budget')
     out.mkdir(parents=True, exist_ok=False)
     engine = file_hash(lib)
     source = source_for(lib, 'impeller')
     require(digest(source) == TARGETS['impeller']['project'], 'unreviewed parent')
     started = time.monotonic()
     with Axis(lib) as axis:
-        before = inspect(axis, source)
-        write_new(out / 'before.json', before)
-        base = assess(before, source)
-        require(base['verdict'] == 'REST_REQUIRED' and not before['custom'], 'parent not eligible')
-        scope = axis('rest_scope')
-        prefix = source['code'].rstrip().rsplit('\n', 1)[0] + '\n'
-        require(prefix.count('\n') + 1 == scope['end_line'], 'early terminator')
-        regions = axis('rest_regions')
-        require(regions['columns'] == base['metrics']['high']['base'], 'inconsistent residuals')
-        coarse, fine = axis('rest_blank', fine=False), axis('rest_blank', fine=True)
-        candidates = generate(axis, source, regions, coarse, fine, before['segments'], 11, budget, out)
-    record = dict(engine=engine, parent=digest(source), stock=digest(regions),
-                  baseline=base, checked=[], selected=None, verdict='NO_SOLUTION')
-    for row, recipe, code in candidates[:verify]:
-        project = dict(source, code=prefix + code)
-        result = isolated(lib, 'inspect', 1200, source=project, start=scope['end_line'])
-        require(result['engine'] == engine, 'engine changed')
-        replay = result['data']
-        decision = assess(replay, project, recipe=recipe, before=base['metrics'])
-        report = replay['report']
-        require(replay['segments'] <= MAX_SEGMENTS and report['routing'] is not None,
-                'missing motion evidence')
-        write_new(out / f"after-{row['index']}.json", replay)
-        record['checked'].append(dict(index=row['index'], project=digest(project), **decision))
-        if decision['verdict'] in ('PROGRESS', 'SIM_QUALIFIED'):
-            record.update(selected=row['index'], verdict=decision['verdict'])
-            # No NC installation or release, even on a simulation pass.
+        replay = inspect(axis, source)
+    write_new(out / 'before.json', replay)
+    record = dict(engine=engine, parent=digest(source), rounds=[], stop='INCOMPLETE')
+    previous = None
+    while True:
+        base = assess(replay, source)
+        if base['verdict'] != 'REST_REQUIRED':
+            record['stop'] = base['verdict']
             break
-        if decision['verdict'] == 'INCOMPLETE':
-            record['verdict'] = 'INCOMPLETE'
+        require(not replay['custom'] and file_hash(lib) == engine, 'invalid replay context')
+        with Axis(lib) as axis:
+            job = axis('load', **source)
+            require(job['segments'] == replay['segments'] and job['setup'] == source['setup']
+                    and job['code'] == source['code'], 'changed parent')
+            regions = axis('rest_regions')
+            require(regions['columns'] == base['metrics']['high']['base'], 'inconsistent residuals')
+            if record['rounds']:
+                witness = obstruction(source, regions)
+                record['rounds'][-1]['obstruction'] = witness
+                if confirm(previous, witness):
+                    record['stop'] = 'TOOL_LIMIT'
+                    break
+                previous = witness
+            if not regions['spans'] or replay['segments'] + 8 >= MAX_SEGMENTS:
+                record['stop'] = 'NO_Z_TARGET' if not regions['spans'] else 'MOVE_LIMIT'
+                break
+            scope = axis('rest_scope')
+            prefix = source['code'].rstrip().rsplit('\n', 1)[0] + '\n'
+            require(prefix.count('\n') + 1 == scope['end_line'], 'early terminator')
+            directory = out / f"round-{len(record['rounds']) + 1:02d}"
+            directory.mkdir()
+            coarse, fine = axis('rest_blank', fine=False), axis('rest_blank', fine=True)
+            candidates = generate(axis, source, regions, coarse, fine, replay['segments'],
+                                  11, budget, directory)
+        step, project, result = checked_step(lib, engine, source, base, prefix, scope['end_line'],
+                                             candidates, directory)
+        step.update(stock=digest(regions), before=base['metrics'], segments=replay['segments'])
+        record['rounds'].append(step)
+        write_new(directory / 'decision.json', step)
+        print('ROUND', directory.name, step['selected'], step['verdict'], flush=True)
+        if project is None:
+            record['stop'] = step['verdict']
             break
-    record['wall_s'] = time.monotonic() - started
+        # Progress implies at least one strictly decreasing count and no increasing counts.
+        # The trajectory is finite even without a heuristic iteration cutoff.
+        source, replay = project, result
+    record.update(final=digest(source), verdict=assess(replay, source)['verdict'],
+                  wall_s=time.monotonic() - started)
     write_new(out / 'decision.json', dict(record, checksum=digest(record)))
-    print('RESULT', encode(record).decode(), flush=True)
+    print('RESULT', record['stop'], record['verdict'], record['final'], flush=True)
     return record
 
 
@@ -143,4 +198,4 @@ if __name__ == '__main__':
     parser.add_argument('--budget', type=int, choices=(1, 2, 3), default=3)
     args = parser.parse_args()
     result = run(args.lib, args.out, budget=args.budget)
-    raise SystemExit(0 if result['selected'] is not None else 1)
+    raise SystemExit(0 if result['stop'] in ('SIM_QUALIFIED', 'TOOL_LIMIT') else 1)
