@@ -1,0 +1,26 @@
+name: Rest machining lab engine
+on:
+  push:
+    branches: [feat/hl-rest-routing]
+    paths:
+      - '.github/workflows/hl-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: axis-sim
+          path: native/target/release/libcnc_engine.so
+          retention-days: 1
