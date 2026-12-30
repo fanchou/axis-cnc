@@ -392,6 +392,8 @@ mod segmented_tests {
     fn flip_once_between_pages_preserves_stock_and_history() {
         let s = Setup {
             bonded: true,
+            jaw: 0.,
+            parallels: false,
             ..Setup::default()
         };
         let code = "M3 S8000\nG0 Y8\nG1 Z-1 F70\nG0 Z25\nM5\nAXIS_FLIP_X\nG0 X6\nM30\n";
