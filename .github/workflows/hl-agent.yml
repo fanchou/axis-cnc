@@ -1,0 +1,44 @@
+name: Autonomous impeller shadow replay
+on:
+  push:
+    branches: [feat/hl-rest-routing]
+    paths:
+      - '.github/workflows/hl-agent.yml'
+      - 'cad/advanced/hl/agent.py'
+      - 'cad/advanced/hl/proposals.py'
+      - 'cad/advanced/hl/repairs/impeller.json'
+      - 'native/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      RAYON_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      XDG_RUNTIME_DIR: /tmp/axis-runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+          save-if: 'false'
+      - name: Install offline simulation dependencies
+        run: |
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          sudo apt-get update -qq
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan1 python3-numpy
+      - name: Build production engine
+        run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
+      - name: Generate, optimize and independently replay the selected candidate
+        run: /usr/bin/python3 -u -m cad.advanced.hl.agent --lib native/target/release/libcnc_engine.so --out reports/agent
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-impeller
+          path: reports/agent/
+          retention-days: 14
