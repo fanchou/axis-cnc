@@ -1,0 +1,1348 @@
+{
+  "regression": {
+    "baseline": "bae0dd65d4541321c9db0750560dd69db1aaaf10",
+    "benchmark_run": 52743017167,
+    "cases": {
+      "barrel": {
+        "failed": [],
+        "fine_pages": 28,
+        "fine_segments": 893556,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 22,
+        "segments": 703530
+      },
+      "bowl": {
+        "failed": [],
+        "fine_pages": 16,
+        "fine_segments": 500706,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 15,
+        "segments": 471048
+      },
+      "gear": {
+        "failed": [],
+        "fine_pages": 9,
+        "fine_segments": 293093,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 9,
+        "segments": 293093
+      },
+      "impeller": {
+        "failed": [],
+        "fine_pages": 48,
+        "fine_segments": 1571238,
+        "gate": "REST_REQUIRED",
+        "mode": "SEGMENTED",
+        "pages": 43,
+        "segments": 1394142
+      },
+      "plate": {
+        "failed": [],
+        "gate": "SIM_QUALIFIED",
+        "mode": "CUSTOM_STOCK_REJECTED",
+        "segments": 41205
+      },
+      "rocker": {
+        "failed": [],
+        "fine_pages": 5,
+        "fine_segments": 162083,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 5,
+        "segments": 162083
+      },
+      "rose": {
+        "failed": [],
+        "fine_pages": 15,
+        "fine_segments": 476662,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 15,
+        "segments": 476662
+      },
+      "saddle": {
+        "failed": [],
+        "fine_pages": 1,
+        "fine_segments": 9357,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 1,
+        "segments": 8989
+      },
+      "seat": {
+        "failed": [],
+        "fine_pages": 1,
+        "fine_segments": 16569,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 1,
+        "segments": 16569
+      },
+      "step": {
+        "failed": [],
+        "fine_pages": 1,
+        "fine_segments": 8120,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 1,
+        "segments": 8120
+      },
+      "yoke": {
+        "failed": [],
+        "fine_pages": 11,
+        "fine_segments": 353527,
+        "gate": "SIM_QUALIFIED",
+        "mode": "SEGMENTED",
+        "pages": 11,
+        "segments": 337583
+      }
+    },
+    "commit": "0a5c36cd154f335bd7c0d8c74050fb8caa6e18e1",
+    "controls": {
+      "count": 26,
+      "failed": [],
+      "faults": 4
+    },
+    "engine": "13a00ec31c8c4ead88c011faa55b07839a95e5cacd367c938f5cb9aaaf4ed878",
+    "independent_step": "not supplied",
+    "native_tests": 54,
+    "passed": 11,
+    "python_tests": 45,
+    "qualified": 10,
+    "tests_run": 52743017363
+  },
+  "compound": {
+    "decision_checksum": "f1a1e2ddf9649077a8d35c9b4df6c9cdc79d8d1e03b88897a7eca639f60b43dd",
+    "engine": "13a00ec31c8c4ead88c011faa55b07839a95e5cacd367c938f5cb9aaaf4ed878",
+    "seed": "9e36fcd173c5af94b3f88c9e0e9c8b0373c872479e64fcd133f6c2608befd5d7",
+    "final": "25e36fc19f53c7250cc58c4451097c1d2016c7b129c234b8ec602eb8c7dc996d",
+    "verdict": "REST_REQUIRED",
+    "run": 52736311259,
+    "commit": "f5743144f805abbfa8212235102162bcafd7e384",
+    "stages": [
+      {
+        "stage": 1,
+        "mode": "ridges",
+        "columns": 3824,
+        "accepted": 240,
+        "air": 0,
+        "blocked": 0,
+        "interlock": 0,
+        "preview_mm3": [
+          6.2132887840271,
+          5.066916435956955
+        ]
+      },
+      {
+        "stage": 2,
+        "mode": "ridges",
+        "columns": 3064,
+        "accepted": 487,
+        "air": 1,
+        "blocked": 6,
+        "interlock": 0,
+        "preview_mm3": [
+          8.3437739610672,
+          8.736006170511246
+        ]
+      },
+      {
+        "stage": 3,
+        "mode": "floor_lanes",
+        "columns": 2099,
+        "accepted": 744,
+        "air": 22,
+        "blocked": 1,
+        "interlock": 2,
+        "preview_mm3": [
+          4.56895899772644,
+          2.0726234912872314
+        ]
+      },
+      {
+        "stage": 4,
+        "mode": "floor_lanes",
+        "columns": 907,
+        "accepted": 253,
+        "air": 8,
+        "blocked": 0,
+        "interlock": 0,
+        "preview_mm3": [
+          0.7834805250167847,
+          0.2649049460887909
+        ]
+      },
+      {
+        "stage": 5,
+        "mode": "ridges",
+        "columns": 636,
+        "accepted": 1,
+        "air": 0,
+        "blocked": 2,
+        "interlock": 0,
+        "preview_mm3": [
+          0.005583643913269043,
+          0.005070745944976807
+        ]
+      },
+      {
+        "stage": 6,
+        "mode": "contacts",
+        "columns": 635,
+        "accepted": 475,
+        "air": 74,
+        "blocked": 0,
+        "interlock": 19,
+        "preview_mm3": [
+          3.566736951470375,
+          2.2323527429252863
+        ]
+      },
+      {
+        "stage": 7,
+        "mode": "contacts",
+        "columns": 128,
+        "accepted": 65,
+        "air": 47,
+        "blocked": 0,
+        "interlock": 4,
+        "preview_mm3": [
+          0.4051121473312378,
+          0.12249063700437546
+        ]
+      },
+      {
+        "stage": 8,
+        "mode": "contacts",
+        "columns": 75,
+        "accepted": 11,
+        "air": 37,
+        "blocked": 0,
+        "interlock": 0,
+        "preview_mm3": [
+          0.07043707370758057,
+          0.0329720675945282
+        ]
+      }
+    ],
+    "accepted_paths": 2276,
+    "rejected": [
+      {
+        "project": "a89edcd3755610dadb0ea54def2950d4dfa58ce12ff097484bf93fadb58d2102",
+        "segments": 1490966,
+        "verdict": "BLOCKED",
+        "reasons": [
+          "MICRO_AUDIT"
+        ],
+        "peak_um": 66.377195623035
+      }
+    ],
+    "edits": [
+      1140
+    ],
+    "verified": {
+      "metrics": {
+        "cycle_s": 3498704.1861689957,
+        "high": {
+          "adaptive": 19054,
+          "base": 66,
+          "bores": 0,
+          "fine": 6223,
+          "normal": 16,
+          "x": 924,
+          "x_fine": 0,
+          "y": 893,
+          "y_fine": 0
+        },
+        "missing": [
+          0.0,
+          1.4096498489379883e-05
+        ],
+        "residual": [
+          697.261885149208,
+          730.2340307263769
+        ]
+      },
+      "peak_um": 1.7514424362074152,
+      "project": "25e36fc19f53c7250cc58c4451097c1d2016c7b129c234b8ec602eb8c7dc996d",
+      "reasons": [],
+      "segments": 1490966,
+      "verdict": "PROGRESS",
+      "base_pages": 46,
+      "fine_pages": 52,
+      "fine_segments": 1692496,
+      "micro": {
+        "tiles": 1085,
+        "rays": 27545600,
+        "step": [
+          0.025,
+          0.025
+        ],
+        "before": [
+          386723,
+          0
+        ],
+        "outside": [
+          147512,
+          0
+        ],
+        "peak_um": 1.7514424362074152,
+        "peak_load": 9.341988758325488e-09,
+        "sweep": {
+          "blocked": 0,
+          "first": null,
+          "margin_mm": 0.0037514424362074155,
+          "moves": 92219,
+          "passed": true,
+          "rotary": 35147
+        },
+        "safe": true,
+        "passed": false,
+        "removed_mm3": 18.769645543759367,
+        "prior_missing_mm3": 5.726814270019533e-06,
+        "missing_mm3": 5.726814270019533e-06,
+        "batches": 5
+      },
+      "all_routes": {
+        "blocked": 0,
+        "first": null,
+        "margin_mm": 0.002,
+        "moves": 364531,
+        "passed": true,
+        "rotary": 188011
+      },
+      "new_routes": {
+        "blocked": 0,
+        "first": null,
+        "margin_mm": 0.002,
+        "moves": 91228,
+        "passed": true,
+        "rotary": 34441
+      },
+      "normal_max": {
+        "normal": [
+          -0.882600724697113,
+          0.4343661963939667,
+          0.17983876168727875
+        ],
+        "point": [
+          -7.4732513427734375,
+          -17.769943237304688,
+          -26.693443298339844
+        ],
+        "signed_mm": 0.07987016439437866
+      },
+      "trace": "a7f7b9cf654f00fdbbfc6d021e5453a1e5ee117d5384ca4831a5fa7f4438d53d"
+    },
+    "recipe_hashes": [
+      "0572ddbb020fa27ef15ca8078576834012650b557126cc48301c77498f3b651f",
+      "9135a95a1bd430a36e4ea67ccbc3e5e42b0613f775abf483565703c5438eeecd",
+      "3afbde6bd88a4b63f1a056b4eb12487d593ea5eacd3927b699024577c9cd704a",
+      "6235e0330ba017d4085b71904199b830e83d4402a4a7c0cea9b6aa58ee091dc3",
+      "09b77aefc8ca9162e5f46d0f5cdd749b31a0a160416a60f040f16f39fff88caf",
+      "8c8c63e9f76cdf1080a54aef9c8da37f9d58af02c259ef27fc5a526ac8dc995e",
+      "eb0fb69503d76251aa4afcd96e093b93c9aaeb9f94d0d4ba54498a016dc92fb5",
+      "3d13d54781c6e32a0254fdbde517848158a9cb04688c422d6c4c2e90e8469d17"
+    ],
+    "feed_hashes": [
+      "347e87442b9562d4c712dd1e73c4105b57a9b6a8a5dc3fd27a6a158e3b5bcb0d"
+    ]
+  },
+  "before": {
+    "project": "9e36fcd173c5af94b3f88c9e0e9c8b0373c872479e64fcd133f6c2608befd5d7",
+    "segments": 1399738,
+    "metrics": {
+      "cycle_s": 187496.65911169237,
+      "high": {
+        "adaptive": 48557,
+        "base": 3824,
+        "bores": 0,
+        "fine": 15438,
+        "normal": 17,
+        "x": 1551,
+        "x_fine": 0,
+        "y": 1499,
+        "y_fine": 84
+      },
+      "missing": [
+        0.0,
+        1.4096498489379883e-05
+      ],
+      "residual": [
+        721.2192572334679,
+        748.7673679636903
+      ]
+    },
+    "reasons": [],
+    "verdict": "REST_REQUIRED",
+    "base_pages": 43,
+    "fine_pages": 49,
+    "fine_segments": 1578573,
+    "micro": {
+      "tiles": 98,
+      "rays": 2496000,
+      "step": [
+        0.025,
+        0.025
+      ],
+      "before": [
+        24117,
+        0
+      ],
+      "outside": [
+        23281,
+        0
+      ],
+      "peak_um": 1.7514424362074152,
+      "peak_load": 9.341988758325488e-09,
+      "sweep": {
+        "blocked": 0,
+        "first": null,
+        "margin_mm": 0.0037514424362074155,
+        "moves": 991,
+        "passed": true,
+        "rotary": 706
+      },
+      "safe": true,
+      "passed": false,
+      "removed_mm3": 0.09731801799887307,
+      "prior_missing_mm3": 1.1920928955078128e-07,
+      "missing_mm3": 1.1920928955078128e-07,
+      "batches": 1
+    },
+    "all_routes": {
+      "blocked": 0,
+      "first": null,
+      "margin_mm": 0.002,
+      "moves": 273303,
+      "passed": true,
+      "rotary": 153570
+    },
+    "new_routes": null,
+    "normal_max": {
+      "normal": [
+        -0.882600724697113,
+        0.4343661963939667,
+        0.17983876168727875
+      ],
+      "point": [
+        -7.4732513427734375,
+        -17.769943237304688,
+        -26.693443298339844
+      ],
+      "signed_mm": 0.07987016439437866
+    },
+    "trace": "1cf5de6476eee1be4cb33fc43e3dbdcb5c5aa4bc187ea96c308b60f9820230b0"
+  },
+  "batch": {
+    "decision_checksum": "01e1706b46f1716dc83614ef34f5649fb08381ee6ef5286b2b20d132b0ea1d86",
+    "engine": "13a00ec31c8c4ead88c011faa55b07839a95e5cacd367c938f5cb9aaaf4ed878",
+    "seed": "9e36fcd173c5af94b3f88c9e0e9c8b0373c872479e64fcd133f6c2608befd5d7",
+    "final": "36fd0c95b42b4c589a8377295c36894c31eb82d6c2fb3b739d900b6f1ef3e18b",
+    "verdict": "REST_REQUIRED",
+    "run": 52731985117,
+    "commit": "0c7573542595b79a6d5a96a11f4a5ac470782ed6",
+    "rounds": [
+      {
+        "family": "ridges",
+        "proposed": 240,
+        "tally": {
+          "accepted": 240,
+          "air": 0,
+          "blocked": 0,
+          "fine_interlock": 0,
+          "first_alarm": null,
+          "first_block": null,
+          "interlock": 0,
+          "reversed": 0,
+          "split": 0,
+          "tried": 240
+        },
+        "parent": "9e36fcd173c5af94b3f88c9e0e9c8b0373c872479e64fcd133f6c2608befd5d7",
+        "stock": "4121ceeb6f96bfec00970f7ba37962fc5a5b907146d277fb4f63da3de1e95263",
+        "verified": {
+          "metrics": {
+            "cycle_s": 651768.212839932,
+            "high": {
+              "adaptive": 41558,
+              "base": 3064,
+              "bores": 0,
+              "fine": 13041,
+              "normal": 17,
+              "x": 1532,
+              "x_fine": 0,
+              "y": 1488,
+              "y_fine": 0
+            },
+            "missing": [
+              0.0,
+              1.4096498489379883e-05
+            ],
+            "residual": [
+              715.0059684494408,
+              743.7004515277333
+            ]
+          },
+          "peak_um": 1.7514424362074152,
+          "project": "405f9a328ac9372712b219e2e7f4d5fa0e284f30beb773f7908b52f3c91f983c",
+          "reasons": [],
+          "segments": 1410013,
+          "verdict": "PROGRESS",
+          "base_pages": 44,
+          "fine_pages": 49,
+          "fine_segments": 1591512,
+          "micro": {
+            "tiles": 860,
+            "rays": 21785600,
+            "step": [
+              0.025,
+              0.025
+            ],
+            "before": [
+              312172,
+              0
+            ],
+            "outside": [
+              250496,
+              0
+            ],
+            "peak_um": 1.7514424362074152,
+            "peak_load": 9.341988758325488e-09,
+            "sweep": {
+              "blocked": 0,
+              "first": null,
+              "margin_mm": 0.0037514424362074155,
+              "moves": 11266,
+              "passed": true,
+              "rotary": 4617
+            },
+            "safe": true,
+            "passed": false,
+            "removed_mm3": 5.220344228159206,
+            "prior_missing_mm3": 5.726814270019533e-06,
+            "missing_mm3": 5.726814270019533e-06,
+            "batches": 4
+          },
+          "all_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 283578,
+            "passed": true,
+            "rotary": 157481
+          },
+          "new_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 10275,
+            "passed": true,
+            "rotary": 3911
+          },
+          "normal_max": {
+            "normal": [
+              -0.882600724697113,
+              0.4343661963939667,
+              0.17983876168727875
+            ],
+            "point": [
+              -7.4732513427734375,
+              -17.769943237304688,
+              -26.693443298339844
+            ],
+            "signed_mm": 0.07987016439437866
+          },
+          "trace": "1c1bf9afe612145fbe803fe8a9b8934f2df19b2085b3049263e497ea2809c123"
+        },
+        "edits": [
+          132
+        ],
+        "rejected": [
+          {
+            "project": "40df85d9a8ab00cf2d9c64c580d01bc80c171746c85e5538e449e3cd150cc1d2",
+            "segments": 1410013,
+            "verdict": "BLOCKED",
+            "reasons": [
+              "MICRO_AUDIT"
+            ],
+            "peak_um": 2.903990509569772
+          }
+        ]
+      },
+      {
+        "family": "ridges",
+        "proposed": 494,
+        "tally": {
+          "accepted": 487,
+          "air": 1,
+          "blocked": 6,
+          "fine_interlock": 0,
+          "first_alarm": null,
+          "first_block": "刀刃",
+          "interlock": 0,
+          "reversed": 0,
+          "split": 0,
+          "tried": 494
+        },
+        "parent": "405f9a328ac9372712b219e2e7f4d5fa0e284f30beb773f7908b52f3c91f983c",
+        "stock": "7a6d5baf534d8c8f99fcbce018e8fb9894633a9d64a66b50e98c313b8be90d91",
+        "verified": {
+          "metrics": {
+            "cycle_s": 1471479.274398505,
+            "high": {
+              "adaptive": 29914,
+              "base": 2099,
+              "bores": 0,
+              "fine": 8985,
+              "normal": 16,
+              "x": 1225,
+              "x_fine": 0,
+              "y": 1128,
+              "y_fine": 0
+            },
+            "missing": [
+              0.0,
+              1.4096498489379883e-05
+            ],
+            "residual": [
+              706.6621944883736,
+              734.9644453572221
+            ]
+          },
+          "peak_um": 1.7514424362074152,
+          "project": "a610469e16a94b49a2e43bc667250af5788e8e802612f8f823b3418993df33a4",
+          "reasons": [],
+          "segments": 1432187,
+          "verdict": "PROGRESS",
+          "base_pages": 44,
+          "fine_pages": 50,
+          "fine_segments": 1620020,
+          "micro": {
+            "tiles": 980,
+            "rays": 24857600,
+            "step": [
+              0.025,
+              0.025
+            ],
+            "before": [
+              344921,
+              0
+            ],
+            "outside": [
+              183843,
+              0
+            ],
+            "peak_um": 1.7514424362074152,
+            "peak_load": 9.341988758325488e-09,
+            "sweep": {
+              "blocked": 0,
+              "first": null,
+              "margin_mm": 0.0037514424362074155,
+              "moves": 33440,
+              "passed": true,
+              "rotary": 14150
+            },
+            "safe": true,
+            "passed": false,
+            "removed_mm3": 13.876475068226284,
+            "prior_missing_mm3": 5.726814270019533e-06,
+            "missing_mm3": 5.726814270019533e-06,
+            "batches": 4
+          },
+          "all_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 305752,
+            "passed": true,
+            "rotary": 167014
+          },
+          "new_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 22174,
+            "passed": true,
+            "rotary": 9533
+          },
+          "normal_max": {
+            "normal": [
+              -0.882600724697113,
+              0.4343661963939667,
+              0.17983876168727875
+            ],
+            "point": [
+              -7.4732513427734375,
+              -17.769943237304688,
+              -26.693443298339844
+            ],
+            "signed_mm": 0.07987016439437866
+          },
+          "trace": "d214d96454998f3c91b33fad0e59e7856814b2ea5296792f61b60263cea96198"
+        },
+        "edits": [
+          364
+        ],
+        "rejected": [
+          {
+            "project": "e70e71e321411743bb2ffe16a66a3df044760da6c0c029681d8d57e85cd23c39",
+            "segments": 1432187,
+            "verdict": "BLOCKED",
+            "reasons": [
+              "MICRO_AUDIT"
+            ],
+            "peak_um": 3.364026343672047
+          }
+        ]
+      },
+      {
+        "family": "floor_lanes",
+        "proposed": 768,
+        "tally": {
+          "accepted": 744,
+          "air": 22,
+          "blocked": 1,
+          "fine_interlock": 0,
+          "first_alarm": "切削将使实体与底部支撑完全分离",
+          "first_block": "刀刃",
+          "interlock": 2,
+          "reversed": 0,
+          "split": 0,
+          "tried": 769
+        },
+        "parent": "a610469e16a94b49a2e43bc667250af5788e8e802612f8f823b3418993df33a4",
+        "stock": "0f443475d6fb72ebcaf39458953b090259bda9f2cfe0f09c88a149f137341a85",
+        "verified": {
+          "metrics": {
+            "cycle_s": 2495537.966249227,
+            "high": {
+              "adaptive": 22349,
+              "base": 907,
+              "bores": 0,
+              "fine": 7181,
+              "normal": 16,
+              "x": 1191,
+              "x_fine": 0,
+              "y": 1112,
+              "y_fine": 0
+            },
+            "missing": [
+              0.0,
+              1.4096498489379883e-05
+            ],
+            "residual": [
+              702.0932354906472,
+              732.8918218659348
+            ]
+          },
+          "peak_um": 1.7514424362074152,
+          "project": "02f82ec5164f535432d6c9be0f04162afa0c3e32d7ab50a70a7ace4439a487f5",
+          "reasons": [],
+          "segments": 1457742,
+          "verdict": "PROGRESS",
+          "base_pages": 45,
+          "fine_pages": 51,
+          "fine_segments": 1650688,
+          "micro": {
+            "tiles": 985,
+            "rays": 24985600,
+            "step": [
+              0.025,
+              0.025
+            ],
+            "before": [
+              348198,
+              0
+            ],
+            "outside": [
+              133900,
+              0
+            ],
+            "peak_um": 1.7514424362074152,
+            "peak_load": 9.341988758325488e-09,
+            "sweep": {
+              "blocked": 0,
+              "first": null,
+              "margin_mm": 0.0037514424362074155,
+              "moves": 58995,
+              "passed": true,
+              "rotary": 21753
+            },
+            "safe": true,
+            "passed": false,
+            "removed_mm3": 16.144164546257855,
+            "prior_missing_mm3": 5.726814270019533e-06,
+            "missing_mm3": 5.726814270019533e-06,
+            "batches": 4
+          },
+          "all_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 331307,
+            "passed": true,
+            "rotary": 174617
+          },
+          "new_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 25555,
+            "passed": true,
+            "rotary": 7603
+          },
+          "normal_max": {
+            "normal": [
+              -0.882600724697113,
+              0.4343661963939667,
+              0.17983876168727875
+            ],
+            "point": [
+              -7.4732513427734375,
+              -17.769943237304688,
+              -26.693443298339844
+            ],
+            "signed_mm": 0.07987016439437866
+          },
+          "trace": "0a77f32a298fbe4140f2d87db8c3131fee52117d90468df94f33a991546e05e9"
+        },
+        "edits": [
+          85
+        ],
+        "rejected": [
+          {
+            "project": "ec6b7a4702134fdf20f1fd3e422c5978a8efea7de9b475c6c6f2a38fde665e29",
+            "segments": 1457742,
+            "verdict": "BLOCKED",
+            "reasons": [
+              "MICRO_AUDIT"
+            ],
+            "peak_um": 3.7019698683664606
+          }
+        ]
+      },
+      {
+        "family": "floor_lanes",
+        "proposed": 261,
+        "tally": {
+          "accepted": 253,
+          "air": 8,
+          "blocked": 0,
+          "fine_interlock": 0,
+          "first_alarm": null,
+          "first_block": null,
+          "interlock": 0,
+          "reversed": 0,
+          "split": 0,
+          "tried": 261
+        },
+        "parent": "02f82ec5164f535432d6c9be0f04162afa0c3e32d7ab50a70a7ace4439a487f5",
+        "stock": "a2c7bf6f17dc888d208e7e191cb3f2474bb5bf7395ba42c1766ccb4efb360ae3",
+        "verified": {
+          "metrics": {
+            "cycle_s": 2825021.8020770894,
+            "high": {
+              "adaptive": 21660,
+              "base": 636,
+              "bores": 0,
+              "fine": 7004,
+              "normal": 16,
+              "x": 1189,
+              "x_fine": 0,
+              "y": 1111,
+              "y_fine": 0
+            },
+            "missing": [
+              0.0,
+              1.4096498489379883e-05
+            ],
+            "residual": [
+              701.3097549656304,
+              732.626916919846
+            ]
+          },
+          "peak_um": 1.7514424362074152,
+          "project": "a48dd6dcde5a44d54fa0f05bb5beeacb887bf2603a14022a763308358c0d0091",
+          "reasons": [],
+          "segments": 1468154,
+          "verdict": "PROGRESS",
+          "base_pages": 45,
+          "fine_pages": 51,
+          "fine_segments": 1664180,
+          "micro": {
+            "tiles": 985,
+            "rays": 24985600,
+            "step": [
+              0.025,
+              0.025
+            ],
+            "before": [
+              348198,
+              0
+            ],
+            "outside": [
+              128637,
+              0
+            ],
+            "peak_um": 1.7514424362074152,
+            "peak_load": 9.341988758325488e-09,
+            "sweep": {
+              "blocked": 0,
+              "first": null,
+              "margin_mm": 0.0037514424362074155,
+              "moves": 69407,
+              "passed": true,
+              "rotary": 26299
+            },
+            "safe": true,
+            "passed": false,
+            "removed_mm3": 16.430964158505844,
+            "prior_missing_mm3": 5.726814270019533e-06,
+            "missing_mm3": 5.726814270019533e-06,
+            "batches": 4
+          },
+          "all_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 341719,
+            "passed": true,
+            "rotary": 179163
+          },
+          "new_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 10412,
+            "passed": true,
+            "rotary": 4546
+          },
+          "normal_max": {
+            "normal": [
+              -0.882600724697113,
+              0.4343661963939667,
+              0.17983876168727875
+            ],
+            "point": [
+              -7.4732513427734375,
+              -17.769943237304688,
+              -26.693443298339844
+            ],
+            "signed_mm": 0.07987016439437866
+          },
+          "trace": "bedcc65e67395822eec1fb18a7c1c261fe285963b95b05bd2ced6c9fb7c5b2de"
+        },
+        "edits": [],
+        "rejected": []
+      },
+      {
+        "family": "ridges",
+        "proposed": 3,
+        "tally": {
+          "accepted": 1,
+          "air": 0,
+          "blocked": 2,
+          "fine_interlock": 0,
+          "first_alarm": null,
+          "first_block": "刀刃",
+          "interlock": 0,
+          "reversed": 0,
+          "split": 0,
+          "tried": 3
+        },
+        "parent": "a48dd6dcde5a44d54fa0f05bb5beeacb887bf2603a14022a763308358c0d0091",
+        "stock": "12e2e1fdcbe4608b08b75ef9c2bace6f796d8a94ba40ff48bdff63d8197f4550",
+        "verified": {
+          "metrics": {
+            "cycle_s": 2826381.8541071042,
+            "high": {
+              "adaptive": 21660,
+              "base": 635,
+              "bores": 0,
+              "fine": 7004,
+              "normal": 16,
+              "x": 1189,
+              "x_fine": 0,
+              "y": 1111,
+              "y_fine": 0
+            },
+            "missing": [
+              0.0,
+              1.4096498489379883e-05
+            ],
+            "residual": [
+              701.3041713217171,
+              732.6218461739011
+            ]
+          },
+          "peak_um": 1.7514424362074152,
+          "project": "36fd0c95b42b4c589a8377295c36894c31eb82d6c2fb3b739d900b6f1ef3e18b",
+          "reasons": [],
+          "segments": 1468479,
+          "verdict": "PROGRESS",
+          "base_pages": 45,
+          "fine_pages": 51,
+          "fine_segments": 1664703,
+          "micro": {
+            "tiles": 985,
+            "rays": 24985600,
+            "step": [
+              0.025,
+              0.025
+            ],
+            "before": [
+              348198,
+              0
+            ],
+            "outside": [
+              128637,
+              0
+            ],
+            "peak_um": 1.7514424362074152,
+            "peak_load": 9.341988758325488e-09,
+            "sweep": {
+              "blocked": 0,
+              "first": null,
+              "margin_mm": 0.0037514424362074155,
+              "moves": 69732,
+              "passed": true,
+              "rotary": 26573
+            },
+            "safe": true,
+            "passed": false,
+            "removed_mm3": 16.43630372990259,
+            "prior_missing_mm3": 5.726814270019533e-06,
+            "missing_mm3": 5.726814270019533e-06,
+            "batches": 4
+          },
+          "all_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 342044,
+            "passed": true,
+            "rotary": 179437
+          },
+          "new_routes": {
+            "blocked": 0,
+            "first": null,
+            "margin_mm": 0.002,
+            "moves": 325,
+            "passed": true,
+            "rotary": 274
+          },
+          "normal_max": {
+            "normal": [
+              -0.882600724697113,
+              0.4343661963939667,
+              0.17983876168727875
+            ],
+            "point": [
+              -7.4732513427734375,
+              -17.769943237304688,
+              -26.693443298339844
+            ],
+            "signed_mm": 0.07987016439437866
+          },
+          "trace": "d89131d4833ca03ef6b59619d14fc8f79ed36954836fcc2251898ae23f15bb4b"
+        },
+        "edits": [],
+        "rejected": []
+      }
+    ],
+    "stop": "BUDGET"
+  },
+  "refined_compound": {
+    "decision_checksum": "5e422d6f68dc9b76394aa0918e686ec9aaf069d1c230d7d485df5e8d3a6b70de",
+    "engine": "13a00ec31c8c4ead88c011faa55b07839a95e5cacd367c938f5cb9aaaf4ed878",
+    "seed": "9e36fcd173c5af94b3f88c9e0e9c8b0373c872479e64fcd133f6c2608befd5d7",
+    "final": "d0eae6178d8fd27e90ea136e189e7b1ce9e7bbe4921cd34ed2bb5cbfc4e2a5c0",
+    "verdict": "REST_REQUIRED",
+    "run": 52743017365,
+    "commit": "0a5c36cd154f335bd7c0d8c74050fb8caa6e18e1",
+    "stages": [
+      {
+        "stage": 1,
+        "mode": "ridges",
+        "columns": 3824,
+        "accepted": 240,
+        "air": 0,
+        "blocked": 0,
+        "interlock": 0,
+        "preview_mm3": [
+          6.2132887840271,
+          5.066916435956955
+        ]
+      },
+      {
+        "stage": 2,
+        "mode": "ridges",
+        "columns": 3064,
+        "accepted": 487,
+        "air": 1,
+        "blocked": 6,
+        "interlock": 0,
+        "preview_mm3": [
+          8.3437739610672,
+          8.736006170511246
+        ]
+      },
+      {
+        "stage": 3,
+        "mode": "floor_lanes",
+        "columns": 2099,
+        "accepted": 744,
+        "air": 22,
+        "blocked": 1,
+        "interlock": 2,
+        "preview_mm3": [
+          4.56895899772644,
+          2.0726234912872314
+        ]
+      },
+      {
+        "stage": 4,
+        "mode": "floor_lanes",
+        "columns": 907,
+        "accepted": 253,
+        "air": 8,
+        "blocked": 0,
+        "interlock": 0,
+        "preview_mm3": [
+          0.7834805250167847,
+          0.2649049460887909
+        ]
+      },
+      {
+        "stage": 5,
+        "mode": "ridges",
+        "columns": 636,
+        "accepted": 1,
+        "air": 0,
+        "blocked": 2,
+        "interlock": 0,
+        "preview_mm3": [
+          0.005583643913269043,
+          0.005070745944976807
+        ]
+      },
+      {
+        "stage": 6,
+        "mode": "contacts",
+        "columns": 635,
+        "accepted": 475,
+        "air": 74,
+        "blocked": 0,
+        "interlock": 19,
+        "preview_mm3": [
+          3.566736951470375,
+          2.2323527429252863
+        ]
+      },
+      {
+        "stage": 7,
+        "mode": "contacts",
+        "columns": 128,
+        "accepted": 65,
+        "air": 47,
+        "blocked": 0,
+        "interlock": 4,
+        "preview_mm3": [
+          0.4051121473312378,
+          0.12249063700437546
+        ]
+      },
+      {
+        "stage": 8,
+        "mode": "contacts",
+        "columns": 75,
+        "accepted": 11,
+        "air": 37,
+        "blocked": 0,
+        "interlock": 0,
+        "preview_mm3": [
+          0.07043707370758057,
+          0.0329720675945282
+        ]
+      },
+      {
+        "stage": 9,
+        "mode": "fine_roots",
+        "columns": 6223,
+        "accepted": 1023,
+        "air": 651,
+        "blocked": 13,
+        "interlock": 0,
+        "preview_mm3": [
+          2.2636821269989014,
+          4.19081848859787
+        ]
+      }
+    ],
+    "accepted_paths": 3299,
+    "rejected": [
+      {
+        "project": "c6eec9fe8865d19e40cee4f3b73c70160513621453d13e87c8f04173badc2167",
+        "segments": 1527926,
+        "verdict": "BLOCKED",
+        "reasons": [
+          "MICRO_AUDIT"
+        ],
+        "peak_um": 66.377195623035
+      }
+    ],
+    "edits": [
+      1606
+    ],
+    "verified": {
+      "metrics": {
+        "cycle_s": 4874916.400832409,
+        "high": {
+          "adaptive": 10668,
+          "base": 61,
+          "bores": 0,
+          "fine": 2947,
+          "normal": 16,
+          "x": 846,
+          "x_fine": 0,
+          "y": 822,
+          "y_fine": 0
+        },
+        "missing": [
+          0.0,
+          1.4096498489379883e-05
+        ],
+        "residual": [
+          694.998203022209,
+          726.043212237779
+        ]
+      },
+      "peak_um": 1.7514424362074152,
+      "project": "d0eae6178d8fd27e90ea136e189e7b1ce9e7bbe4921cd34ed2bb5cbfc4e2a5c0",
+      "reasons": [],
+      "segments": 1527926,
+      "verdict": "PROGRESS",
+      "base_pages": 47,
+      "fine_pages": 54,
+      "fine_segments": 1736816,
+      "micro": {
+        "tiles": 1085,
+        "rays": 27545600,
+        "step": [
+          0.025,
+          0.025
+        ],
+        "before": [
+          386723,
+          0
+        ],
+        "outside": [
+          85525,
+          0
+        ],
+        "peak_um": 1.7514424362074152,
+        "peak_load": 9.341988758325488e-09,
+        "sweep": {
+          "blocked": 0,
+          "first": null,
+          "margin_mm": 0.0037514424362074155,
+          "moves": 129179,
+          "passed": true,
+          "rotary": 46144
+        },
+        "safe": true,
+        "passed": false,
+        "removed_mm3": 22.620589619670824,
+        "prior_missing_mm3": 5.726814270019533e-06,
+        "missing_mm3": 5.726814270019533e-06,
+        "batches": 5
+      },
+      "all_routes": {
+        "blocked": 0,
+        "first": null,
+        "margin_mm": 0.002,
+        "moves": 401491,
+        "passed": true,
+        "rotary": 199008
+      },
+      "new_routes": {
+        "blocked": 0,
+        "first": null,
+        "margin_mm": 0.002,
+        "moves": 128188,
+        "passed": true,
+        "rotary": 45438
+      },
+      "normal_max": {
+        "normal": [
+          -0.882600724697113,
+          0.4343661963939667,
+          0.17983876168727875
+        ],
+        "point": [
+          -7.4732513427734375,
+          -17.769943237304688,
+          -26.693443298339844
+        ],
+        "signed_mm": 0.07987016439437866
+      },
+      "trace": "7aa0ccff12261a76aaca98ca538a68b50804c53a07d9873ac1b5adbdaca32be2"
+    },
+    "recipe_hashes": [
+      "0572ddbb020fa27ef15ca8078576834012650b557126cc48301c77498f3b651f",
+      "9135a95a1bd430a36e4ea67ccbc3e5e42b0613f775abf483565703c5438eeecd",
+      "3afbde6bd88a4b63f1a056b4eb12487d593ea5eacd3927b699024577c9cd704a",
+      "6235e0330ba017d4085b71904199b830e83d4402a4a7c0cea9b6aa58ee091dc3",
+      "09b77aefc8ca9162e5f46d0f5cdd749b31a0a160416a60f040f16f39fff88caf",
+      "8c8c63e9f76cdf1080a54aef9c8da37f9d58af02c259ef27fc5a526ac8dc995e",
+      "eb0fb69503d76251aa4afcd96e093b93c9aaeb9f94d0d4ba54498a016dc92fb5",
+      "3d13d54781c6e32a0254fdbde517848158a9cb04688c422d6c4c2e90e8469d17",
+      "a9c7490394a5ce90a9a7b7028399943c73c39e3da53b22b1ff19b145b3e9ac16"
+    ],
+    "feed_hashes": [
+      "8883d44308e8ce4c24a72773c6d789b8dcf48c587e3b8cc16c99876e170b2e09"
+    ]
+  },
+  "floor_diagnostic": {
+    "method": "Diagnostic only: abs(span[2] - (floor_z_mm + left_mm)) < band_mm",
+    "floor_z_mm": -32,
+    "band_mm": 0.01,
+    "before": {
+      "project": "9e36fcd173c5af94b3f88c9e0e9c8b0373c872479e64fcd133f6c2608befd5d7",
+      "base": {
+        "digest": "4121ceeb6f96bfec00970f7ba37962fc5a5b907146d277fb4f63da3de1e95263",
+        "left_mm": 0.05000000074505806,
+        "outside_columns": 3824,
+        "spans": 3826,
+        "near_floor_spans": 3303
+      },
+      "fine": {
+        "digest": "4d24520d25c7860c94071b9fb683e75a4baefe02d90c933230a910c2e76596cc",
+        "left_mm": 0.05000000074505806,
+        "outside_columns": 15438,
+        "spans": 15447,
+        "near_floor_spans": 13125
+      }
+    },
+    "after": {
+      "project": "d0eae6178d8fd27e90ea136e189e7b1ce9e7bbe4921cd34ed2bb5cbfc4e2a5c0",
+      "base": {
+        "digest": "b5d5157bec9e4b93aae88a92efc1eb723fbc08f43bd87bfc2dc8c3920eb03769",
+        "left_mm": 0.05000000074505806,
+        "outside_columns": 61,
+        "spans": 61,
+        "near_floor_spans": 23
+      },
+      "fine": {
+        "digest": "e0535272d4ab975c2a71da273e0261299630b3fb0243751ff4379289cfea077b",
+        "left_mm": 0.05000000074505806,
+        "outside_columns": 2947,
+        "spans": 2954,
+        "near_floor_spans": 1194
+      }
+    }
+  }
+}
