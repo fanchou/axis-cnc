@@ -9,7 +9,7 @@ import traceback
 
 from .evidence import assess
 from .manifest import validate_probes
-from .replay import digest, encode, file_hash, isolated
+from .replay import Axis, NativeError, digest, encode, file_hash, isolated
 
 HERE = Path(__file__).resolve().parents[1]
 BUNDLED = ('plate', 'gear', 'barrel', 'rocker', 'rose', 'yoke', 'impeller')
@@ -113,6 +113,37 @@ def paired(key, parent, before, source, after, probes=None):
     return candidate
 
 
+def verify_segments(lib, key, source, original, probes, out):
+    """Additional parity check. Never substitute the segmented result for the benchmark."""
+    normal = original['data']
+    if normal['custom']:
+        if key != 'plate':
+            raise ValueError('unexpected custom benchmark stock')
+        with Axis(lib) as axis:
+            try:
+                axis('load', **source, segmented=True)
+            except NativeError as exc:
+                if '分段执行需要完整程序与原始规则毛坯' not in str(exc):
+                    raise
+                return dict(mode='CUSTOM_STOCK_REJECTED', failed=[])
+        raise ValueError('an imported stock was accepted as a segmented blank')
+    extra = isolated(lib, 'inspect', 1200, source=source, probes=probes, segmented=True)
+    (out / f'{key}-segmented.json').write_bytes(encode(extra))
+    result = extra['data']
+    row = check(key, source, result, probes, repaired=key in ('yoke', 'impeller'))
+    a, b = normal['report'], result['report']
+    failed = list(row['failed'])
+    if extra['engine'] != original['engine']:
+        failed.append('engine')
+    if assess(normal, source, probes=probes) != assess(result, source, probes=probes):
+        failed.append('decision or metrics')
+    for field in ('volume', 'old_volume'):
+        if abs(a['refine'][field]-b['refine'][field]) > 1e-6:
+            failed.append(field)
+    return dict(mode='SEGMENTED', failed=failed, gate=row['gate'],
+                execution=b['execution'], fine=b['refine']['execution'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lib', type=Path, required=True)
@@ -120,6 +151,8 @@ def main():
     parser.add_argument('--step-dir', type=Path,
                         help='Optional directory of original <key>.step and <key>.json probe pairs')
     parser.add_argument('--cases', choices=CASES, nargs='+', default=CASES)
+    parser.add_argument('--verify-segments', action='store_true',
+                        help='Also replay regular stock by page and reject segmented imported stock')
     args = parser.parse_args()
     out, lib = args.out, args.lib.resolve()
     if len(args.cases) != len(set(args.cases)):
@@ -152,6 +185,10 @@ def main():
                 row = paired(key, parent, base['data'], source, result['data'], probes)
             else:
                 row = check(key, source, result['data'], probes)
+            if args.verify_segments:
+                extra = verify_segments(lib, key, source, result, probes, out)
+                row['segmented'] = extra
+                row['failed'].extend('segmented ' + issue for issue in extra['failed'])
         except Exception as exc:
             traceback.print_exc()
             row = dict(key=key, failed=[str(exc)])

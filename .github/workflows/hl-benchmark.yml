@@ -9,6 +9,8 @@ on:
       - 'cad/advanced/hl/repairs/**'
       - 'cad/advanced/hl/shadow/**'
       - 'cad/advanced/hl/agent.py'
+      - 'cad/advanced/hl/root_batch.py'
+      - 'cad/advanced/hl/root_polish.py'
       - 'cad/advanced/hl/inverse.py'
       - 'cad/advanced/hl/tool_search.py'
       - 'cad/advanced/hl/reach.py'
@@ -62,7 +64,7 @@ jobs:
       - name: Replay from original stock
         env:
           CASES: ${{ matrix.cases }}
-        run: python3 -u -m cad.advanced.hl.benchmark --lib native/target/release/libcnc_engine.so --out reports/hl --cases $CASES
+        run: python3 -u -m cad.advanced.hl.benchmark --lib native/target/release/libcnc_engine.so --out reports/hl --verify-segments --cases $CASES
       - uses: actions/upload-artifact@v4
         if: always()
         with:
