@@ -45,8 +45,9 @@ def fan(tri, records, tool):
     return paths
 
 
-def extend(lib, draft, probes, tool):
+def extend(lib, draft, probes, tool, iteration=1):
     """Only build a preview. No intermediate stock is eligible for acceptance."""
+    require(iteration in (1, 2), 'unknown finishing strategy')
     with Axis(lib) as axis:
         job = axis('load', **draft, segmented=True)
         require(job['ended'] and not job['custom'] and job['code'] == draft['code']
@@ -62,14 +63,14 @@ def extend(lib, draft, probes, tool):
         fine = refined_regions(axis, draft, stocks[1])
         tri = mesh(draft['geometry'])
         radial = fan(tri, remaining, tool)
-        cross, _ = traces(tri, coarse['spans']+fine['spans'], remaining, tool, 1)
+        cross, _ = traces(tri, coarse['spans']+fine['spans'], remaining, tool, iteration)
         curves = radial+cross
         info = dict(parent=digest(draft), remaining=remaining, fan=len(radial), cross=len(cross),
                     grids=[digest(coarse), digest(fine)])
         if not curves:
             return info, None
         solved = axis('solve_axis', curves=curves, tool=tool['id'], max_tilt=75,
-                      gap=RESERVE, allowance=0, a_step=7)
+                      gap=RESERVE, allowance=0, a_step=7 if iteration == 1 else 8)
         require(solved['covered']+solved['blocked'] == sum(map(len, curves)), 'axis coverage')
         paths = ordered(solved.pop('paths'))
         info.update(solve=solved)
@@ -88,7 +89,7 @@ def check_scope(replay, previous, tool):
             'partial micro suffix')
 
 
-def run(lib, prior, out):
+def run(lib, prior, out, long_pass=False):
     out.mkdir(parents=True, exist_ok=False)
     engine, seed = file_hash(lib), read(SEED)
     tool = seed['tool']
@@ -101,12 +102,18 @@ def run(lib, prior, out):
     write_new(out/'plan-0.json', plan)
     require(code and prefix.startswith(original), 'no first candidate')
     draft = dict(parent, code=prefix+code)
-    extra, more = extend(lib, draft, before['report']['normal']['excess'], tool)
-    write_new(out/'plan-1.json', extra)
-    if more:
-        code = without_end(draft)[len(prefix):]+more
-    print('COMBINED', extra['fan'], extra['cross'], extra.get('preview', {}).get('tally'), flush=True)
-    log = dict(engine=engine, parent=digest(parent), plans=[digest(plan), digest(extra)],
+    plans = [digest(plan)]
+    for index in range(1, 3 if long_pass else 2):
+        extra, more = extend(lib, draft, before['report']['normal']['excess'], tool, index)
+        write_new(out/f'plan-{index}.json', extra)
+        plans.append(digest(extra))
+        row = extra.get('preview', {})
+        print('COMBINED', index, extra['fan'], extra['cross'], row.get('tally'),
+              row.get('removed'), row.get('reject'), flush=True)
+        if more:
+            draft = dict(parent, code=without_end(draft)+more)
+    code = draft['code'][len(prefix):]
+    log = dict(engine=engine, parent=digest(parent), plans=plans,
                checked=[], final=digest(parent), result=current)
     for trial in range(3):
         candidate = dict(parent, code=prefix+code)
@@ -164,4 +171,6 @@ if __name__ == '__main__':
     parser.add_argument('--lib', type=Path, required=True)
     parser.add_argument('--prior', type=Path)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--long-pass', action='store_true',
+                        help='Recompute both stocks and also try longer principal traces')
     print('FINAL', run(**vars(parser.parse_args()))['result'], flush=True)
