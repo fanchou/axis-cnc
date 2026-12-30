@@ -32,7 +32,7 @@ jobs:
       - name: Build production engine
         run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
       - name: Verify the cumulative T13 candidate with independently solved transitions
-        run: /usr/bin/python3 -u -m cad.advanced.hl.root_polish --lib native/target/release/libcnc_engine.so --out reports/polish
+        run: /usr/bin/python3 -u -m cad.advanced.hl.root_polish --lib native/target/release/libcnc_engine.so --out reports/polish --fine
       - uses: actions/upload-artifact@v4
         if: always()
         with:

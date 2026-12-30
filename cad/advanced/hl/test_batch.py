@@ -118,3 +118,20 @@ class CompoundContact(unittest.TestCase):
         self.assertEqual(adjusted.count('(HUB REST T13)'), 2)
         self.assertEqual(adjusted.splitlines()[1].strip(), 'F1.100 G1 X0')
         self.assertEqual(adjusted.splitlines()[4].strip(), 'F2.200 G1 X1')
+
+    def test_fine_map_requires_independent_pitch_and_matching_reference(self):
+        from .root_polish import refined_regions
+        from unittest.mock import Mock
+        axis = Mock()
+        with self.assertRaises(ValueError):
+            refined_regions(axis, SRC, dict(pitch=SRC['setup']['pitch'], blank='fine'))
+        axis.assert_not_called()
+        axis.side_effect = [{}, dict(stl='changed')]
+        with self.assertRaisesRegex(ValueError, 'changed fine reference'):
+            refined_regions(axis, SRC, dict(pitch=.0625, blank='fine'))
+        setup = dict(SRC['setup'], pitch=.0625)
+        original = SRC['geometry']['stl']
+        expected = dict(left_mm=setup['tolerance']['left_mm'], columns=0, spans=[])
+        axis.side_effect = [{}, dict(stl=original), dict(setup=setup, custom=True), expected]
+        self.assertEqual(refined_regions(axis, SRC, dict(pitch=.0625, blank='fine')), expected)
+        self.assertEqual(axis.call_args_list[-2].kwargs['geometry']['blank'], 'fine')

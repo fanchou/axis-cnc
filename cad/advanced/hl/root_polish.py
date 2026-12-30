@@ -1,5 +1,7 @@
 """Try a compound T13 suffix. Only an independent whole replay may accept it."""
 import argparse
+import base64
+import tempfile
 from pathlib import Path
 
 from .candidates import assembly, require
@@ -51,7 +53,29 @@ def patch_plan(axis, source, stocks, tool, paths, split):
     return recipe, row, plan['code']
 
 
-def propose_suffix(lib, source, tool, out):
+def refined_regions(axis, source, stock):
+    """Project the original STL at the independent fine pitch before mapping that IPW."""
+    setup = source['setup']
+    require(0 < stock['pitch'] < setup['pitch'], 'missing refined stock')
+    setup = dict(setup, pitch=stock['pitch'])
+    original = source['geometry']['stl']
+    hold = 'G0 Z26\nG0 Z25\nM30\n'
+    # The cached surface in the original project is sampled at coarse pitch.
+    # Rebuild it with the native STL importer. A custom IPW is for planning only.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'reference.stl'
+        path.write_bytes(base64.b64decode(original, validate=True))
+        axis('reference', path=str(path), setup=setup, code=hold)
+        geometry = axis('geometry')
+    require(geometry['stl'] == original, 'changed fine reference')
+    job = axis('load', setup=setup, code=hold, geometry=dict(geometry, blank=stock['blank']))
+    require(job['custom'] and job['setup'] == setup, 'wrong fine stock')
+    regions = axis('rest_regions')
+    require(regions['left_mm'] == setup['tolerance']['left_mm'], 'wrong refined tolerance')
+    return regions
+
+
+def propose_suffix(lib, source, tool, out, *, fine=False):
     """Untrusted candidate generation. IPWs are temporary, never reused for acceptance."""
     tri, tried, steps, recipes = mesh(source['geometry']), set(), [], []
     draft = source
@@ -61,19 +85,29 @@ def propose_suffix(lib, source, tool, out):
               (floor_lanes, .0065, 2., 768), (floor_lanes, .0065, 2., 768),
               (ridges, .0045, 1., 768)]
     prefix = source['code'].rstrip().rsplit('\n', 1)[0]+'\n'
-    for i in range(len(passes)+3):
+    for i in range(len(passes)+3+int(fine)):
+        refined = i == len(passes)+3
         with Axis(lib) as axis:
             job = axis('load', **draft, segmented=True)
             require(job['code'] == draft['code'] and job['setup'] == source['setup']
                     and job['ended'] and not job['custom'], 'draft binding')
             regions = axis('rest_regions')
             require(regions['left_mm'] == source['setup']['tolerance']['left_mm'], 'tolerance')
-            if not regions['spans']:
-                break
+            if not regions['spans'] and not refined:
+                continue
             base, last = draft['code'].rstrip().rsplit('\n', 1)
             require(last == 'M30' and base.count('\n')+2 == axis('rest_scope')['end_line'],
                     'invalid end of draft')
-            if i < len(passes):
+            if refined:
+                family = 'fine_roots'
+                stocks = [axis('rest_blank', fine=k) for k in (False, True)]
+                regions = refined_regions(axis, draft, stocks[1])
+                tilt = 3.
+                fresh = (ridges(tri, regions, tool, .0055)
+                         + floor_lanes(tri, regions, tool, .0055))[:2048]
+                if not fresh:
+                    continue
+            elif i < len(passes):
                 strategy, offset, tilt, limit = passes[i]
                 roots = strategy(tri, regions, tool, offset)
                 fresh = [r for r in roots if (offset, *r['faces'], r.get('band')) not in tried][:limit]
@@ -86,9 +120,10 @@ def propose_suffix(lib, source, tool, out):
                 paths = contacts(axis, tri, regions, tool, i-len(passes))
                 if not paths:
                     continue
-            stocks = [axis('rest_blank', fine=k) for k in (False, True)]
+            if not refined:
+                stocks = [axis('rest_blank', fine=k) for k in (False, True)]
             require(stocks[0]['pitch'] == source['setup']['pitch'] > stocks[1]['pitch'], 'grid')
-            if i < len(passes):
+            if refined or i < len(passes):
                 recipe, row, code = preview(axis, draft, stocks, tool, fresh, tilt)
             else:
                 recipe, row, code = patch_plan(axis, draft, stocks, tool, paths, int(i > len(passes)))
@@ -107,7 +142,7 @@ def propose_suffix(lib, source, tool, out):
     return prefix, draft['code'][len(prefix):], steps, recipes[-1]
 
 
-def run(lib, out):
+def run(lib, out, *, fine=False):
     out.mkdir(parents=True, exist_ok=False)
     engine, seed = file_hash(lib), read(SEED)
     source = replenish(lib, engine, seed)
@@ -116,7 +151,7 @@ def run(lib, out):
     current = assess(before, source)
     require(current['verdict'] == 'REST_REQUIRED' and before['segments'] == seed['segments']
             and current['metrics'] == seed['metrics'], 'reviewed prefix changed')
-    prefix, code, stages, recipe = propose_suffix(lib, source, seed['tool'], out)
+    prefix, code, stages, recipe = propose_suffix(lib, source, seed['tool'], out, fine=fine)
     start = prefix.count('\n')+1
     log = dict(engine=engine, seed=digest(source), before=current, draft=stages,
                checked=[], final=digest(source), verdict=current)
@@ -153,5 +188,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lib', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--fine', action='store_true',
+                        help='Generate an extra root pass from the independently replayed fine stock')
     args = parser.parse_args()
-    raise SystemExit(0 if 'selected' in run(args.lib, args.out) else 1)
+    raise SystemExit(0 if 'selected' in run(args.lib, args.out, fine=args.fine) else 1)
