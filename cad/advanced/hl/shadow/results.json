@@ -1,0 +1,51 @@
+{
+  "project": "5b616120b2ba3f90f4e26ef4817e0a290ce223fda888de1e13ea0a4840691fc6",
+  "segments": 1399603,
+  "seconds": 181255.5118,
+  "qualified": false,
+  "missing": [
+    0.0,
+    1.4e-05
+  ],
+  "residual": [
+    721.432369,
+    748.974666
+  ],
+  "normal": {
+    "high": 17,
+    "deep": 0,
+    "unresolved": 0
+  },
+  "outside": [
+    [
+      3846,
+      0
+    ],
+    [
+      15519,
+      0
+    ]
+  ],
+  "sweep": {
+    "blocked": 0,
+    "first": null,
+    "margin_mm": 0.002,
+    "moves": 273168,
+    "passed": true,
+    "rotary": 153944
+  },
+  "flex_um": 47.040474,
+  "high": {
+    "normal": 17,
+    "bores": 0,
+    "base": 3846,
+    "fine": 15519,
+    "x": 1558,
+    "y": 1506,
+    "x_fine": 0,
+    "y_fine": 84,
+    "adaptive": 48768
+  },
+  "added_tools": [],
+  "seed": "45569c030438a7eebf7b4a6cde3c25dae714206806ac9f3e60a485779a85a2ae"
+}
