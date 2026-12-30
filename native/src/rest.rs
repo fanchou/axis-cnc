@@ -481,7 +481,7 @@ fn checked_end<'a>(
     blank: &Stock,
     s: &Setup,
     target: &Target,
-    tail: impl Iterator<Item=&'a crate::program::Motion>,
+    tail: impl Iterator<Item = &'a crate::program::Motion>,
     before: &Value,
 ) -> Result<Value, String> {
     let mut result = stock.clone();
@@ -873,7 +873,8 @@ pub(crate) fn scope(sim: &Simulation, source: &str, input: &Value) -> Result<Val
         return Err("补切范围无效".into());
     }
     let moves = &sim.program.moves;
-    let first=moves.partition_point(|m|m.line<from);let tail=moves.range(first..moves.len());
+    let first = moves.partition_point(|m| m.line < from);
+    let tail = moves.range(first..moves.len());
     let mut tools = std::collections::BTreeSet::new();
     let mut fixed = true;
     for m in tail {
@@ -1083,7 +1084,10 @@ pub(crate) fn automatic(
         return Err("预演负载超过设定能力，未更改程序".into());
     }
     let pos = first.program.moves.len();
-    let extra = candidate.program.moves.range(pos..candidate.program.moves.len());
+    let extra = candidate
+        .program
+        .moves
+        .range(pos..candidate.program.moves.len());
     let gain = metric(&before, "residual_mm3") - metric(&last, "residual_mm3");
     let mut answer = json!({"tool":tool,"setup":candidate.setup,"start":candidate.program.moves[pos].start,
         "seconds":candidate.program.total-first.program.total,"before":before,"after":last,"gain":gain,

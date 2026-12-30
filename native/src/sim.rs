@@ -62,35 +62,52 @@ impl Simulation {
         let program = Program::refined(code, &setup)?;
         Self::from_program(setup, program, blank)
     }
-    pub(crate) fn segmented(setup:Setup,code:&str)->Result<Self,String>{
-        let program=Program::segmented(code,&setup)?;
-        Self::from_program(setup,program,None)
+    pub(crate) fn segmented(setup: Setup, code: &str) -> Result<Self, String> {
+        let program = Program::segmented(code, &setup)?;
+        Self::from_program(setup, program, None)
     }
-    pub(crate) fn replay_fine(&self,setup:Setup,code:&str,blank:Option<Stock>)->Result<Self,String>{
-        if self.program.moves.segmented(){
-            if blank.is_some(){return Err("分段复算需要原始规则毛坯".into())}
-            Self::segmented(setup,code)
-        }else{Self::refined(setup,code,blank)}
+    pub(crate) fn replay_fine(
+        &self,
+        setup: Setup,
+        code: &str,
+        blank: Option<Stock>,
+    ) -> Result<Self, String> {
+        if self.program.moves.segmented() {
+            if blank.is_some() {
+                return Err("分段复算需要原始规则毛坯".into());
+            }
+            Self::segmented(setup, code)
+        } else {
+            Self::refined(setup, code, blank)
+        }
     }
-    pub(crate) fn execution(&self)->serde_json::Value{
-        let moves=&self.program.moves;
-        if !moves.segmented(){return serde_json::Value::Null;}
+    pub(crate) fn execution(&self) -> serde_json::Value {
+        let moves = &self.program.moves;
+        if !moves.segmented() {
+            return serde_json::Value::Null;
+        }
         serde_json::json!({"page_size":moves.span(),"pages":moves.pages(),"moves":moves.len(),"executed":self.next,
         "complete":self.next==moves.len() && self.blocked.is_none() && self.program.ended,
         "removed":self.stock.removed,"volume_samples":self.volumes.len()})
     }
-    pub(crate) fn advance_page(&mut self)->Result<serde_json::Value,String>{
-        let moves=&self.program.moves;
-        if !moves.segmented() || self.next==moves.len() || self.blocked.is_some() || self.base.is_some(){
-           return Err("需要位于完整运动边界且未结束的分段任务".into())
+    pub(crate) fn advance_page(&mut self) -> Result<serde_json::Value, String> {
+        let moves = &self.program.moves;
+        if !moves.segmented()
+            || self.next == moves.len()
+            || self.blocked.is_some()
+            || self.base.is_some()
+        {
+            return Err("需要位于完整运动边界且未结束的分段任务".into());
         }
-        let start=self.next;
-        let end=start+moves.chunk(start,moves.len()).len();
-        let time=moves[end-1].end;
-        let initial=self.stock.removed;
-        let state=self.seek_inner(time,Some(end));
-        Ok(serde_json::json!({"start":start,"end":self.next,"target":end,"initial_removed":initial,
-            "removed":self.stock.removed,"alarm":state.alarm,"time":state.time,"execution":self.execution()}))
+        let start = self.next;
+        let end = start + moves.chunk(start, moves.len()).len();
+        let time = moves[end - 1].end;
+        let initial = self.stock.removed;
+        let state = self.seek_inner(time, Some(end));
+        Ok(
+            serde_json::json!({"start":start,"end":self.next,"target":end,"initial_removed":initial,
+            "removed":self.stock.removed,"alarm":state.alarm,"time":state.time,"execution":self.execution()}),
+        )
     }
     pub(crate) fn disable_checkpoints(&mut self) {
         self.interval = usize::MAX;
@@ -127,9 +144,9 @@ impl Simulation {
         }
     }
     pub fn seek(&mut self, requested: f64) -> State {
-        self.seek_inner(requested,None)
+        self.seek_inner(requested, None)
     }
-    fn seek_inner(&mut self,requested:f64,stop:Option<usize>)->State{
+    fn seek_inner(&mut self, requested: f64, stop: Option<usize>) -> State {
         let mut time = requested.clamp(0., self.program.total);
         if let Some(alarm) = &self.blocked {
             time = time.min(alarm.time)
@@ -141,7 +158,7 @@ impl Simulation {
             }
         }
         self.reset_partial();
-        let target = stop.unwrap_or_else(||self.program.moves.partition_point(|m| m.end <= time));
+        let target = stop.unwrap_or_else(|| self.program.moves.partition_point(|m| m.end <= time));
         let checkpoint = self
             .checkpoints
             .iter()
@@ -166,7 +183,7 @@ impl Simulation {
                     let mut batch_vols = Vec::new();
                     let committed = self.stock.execute_batch(
                         &self.setup,
-                        self.program.moves.chunk(self.next,batch_end),
+                        self.program.moves.chunk(self.next, batch_end),
                         batch_cap,
                         &mut batch_vols,
                     );
@@ -210,8 +227,8 @@ impl Simulation {
             if !full {
                 self.base = Some(self.stock.clone())
             }
-            let future = self.program.moves.lookahead(self.next+1);
-let next=&*future;
+            let future = self.program.moves.lookahead(self.next + 1);
+            let next = &*future;
             let attempt = self
                 .stock
                 .execute_feed(&self.setup, &m, point, next)
@@ -286,7 +303,11 @@ let next=&*future;
         }
         let mut mrr = 0.;
         if !stopped && m.kind != 0 && m.kind <= 3 && m.rpm > 0. {
-            let index = self.program.moves.partition_point(|a| a.end < time - 0.2).min(self.next);
+            let index = self
+                .program
+                .moves
+                .partition_point(|a| a.end < time - 0.2)
+                .min(self.next);
             let dt = time - self.program.moves[index].start;
             if dt > 0.0001 {
                 mrr = 60. * (self.stock.removed - self.volumes[index]).max(0.) / dt / 1000.;
@@ -329,55 +350,63 @@ let next=&*future;
 
 #[cfg(test)]
 mod segmented_tests {
- use super::*;
- fn split(setup:Setup,code:&str,page:usize)->Simulation{
-    let program=Program::parse_bound(code,&setup,MAX_PROGRAM_MOVES,Some(page)).unwrap();
-    Simulation::from_program(setup,program,None).unwrap()
- }
- #[test]
- fn continuity_through_cut_modal_arcs_spindle_and_atc(){
-    let s=Setup::default();
-    let code="G90 G21 G17\nG0 Z6\nM3 S8000\nM8\nG1 Z-1 F70\nX10 F120\nG3 X0 Y10 I-10 J0\nG91 G1 X-8\nG90 G0 Z25\nM9\nM5\nT2 M6\nM3 S6000\nG0 X20 Y0\nG1 Z-1 F50\nG0 Z25\nM5\nM30\n";
-    let mut full=Simulation::new(s.clone(),code).unwrap();
-    assert!(full.seek(f64::MAX).alarm.is_none());
-    for page in [1,3,17,64] {
-       let mut run=split(s.clone(),code,page);
-       assert_eq!(run.program.total,full.program.total);
-       assert_eq!(run.program.moves.len(),full.program.moves.len());
-       let mut next=0;let mut volume=0.;
-       while next<run.program.moves.len(){
-         let v=run.advance_page().unwrap();
-         assert!(v["alarm"].is_null(),"{v}");
-         assert_eq!(v["start"],next);
-         assert_eq!(v["initial_removed"].as_f64(),Some(volume));
-         assert_eq!(run.next,(next+page).min(run.program.moves.len()));
-         next=run.next;volume=run.stock.removed;
-       }
-       assert_eq!(run.stock.encode(),full.stock.encode());
-       assert_eq!(run.volumes,full.volumes);
-       assert_eq!(run.cutting_summary(),full.cutting_summary());
-       assert_eq!(serde_json::to_value(&run.program.changes).unwrap(),serde_json::to_value(&full.program.changes).unwrap());
-       run.seek(0.);run.seek(f64::MAX);
-       assert_eq!(run.stock.encode(),full.stock.encode());
+    use super::*;
+    fn split(setup: Setup, code: &str, page: usize) -> Simulation {
+        let program = Program::parse_bound(code, &setup, MAX_PROGRAM_MOVES, Some(page)).unwrap();
+        Simulation::from_program(setup, program, None).unwrap()
     }
- }
- #[test]
- fn later_page_alarm_stops_at_global_line(){
-    let mut s=split(Setup::default(),"G0 Z10\nG0 X8\nG0 Z-4\nG0 X10\nM30",2);
-    assert!(s.advance_page().unwrap()["alarm"].is_null());
-    while s.blocked.is_none(){s.advance_page().unwrap();}
-    assert_eq!(s.blocked.as_ref().unwrap().line,3);
-    assert!(s.advance_page().is_err());
-    assert_eq!(s.stock.removed,0.);
- }
- #[test]
- fn over_desktop_limit_without_one_large_vector(){
-    let code=format!("G90\n{}M30\n","G0 Z5\nG0 Z55\n".repeat(140001));
-    let s=Setup::default();
-    assert!(Program::parse(&code,&s).is_err());
-    let p=Program::segmented(&code,&s).unwrap();
-    assert!(p.moves.len()>MAX_PROGRAM_MOVES);
-    assert!(p.moves.pages()>40);
-    assert!(p.moves.chunk(0,p.moves.len()).len()<=32768);
- }
+    #[test]
+    fn continuity_through_cut_modal_arcs_spindle_and_atc() {
+        let s = Setup::default();
+        let code="G90 G21 G17\nG0 Z6\nM3 S8000\nM8\nG1 Z-1 F70\nX10 F120\nG3 X0 Y10 I-10 J0\nG91 G1 X-8\nG90 G0 Z25\nM9\nM5\nT2 M6\nM3 S6000\nG0 X20 Y0\nG1 Z-1 F50\nG0 Z25\nM5\nM30\n";
+        let mut full = Simulation::new(s.clone(), code).unwrap();
+        assert!(full.seek(f64::MAX).alarm.is_none());
+        for page in [1, 3, 17, 64] {
+            let mut run = split(s.clone(), code, page);
+            assert_eq!(run.program.total, full.program.total);
+            assert_eq!(run.program.moves.len(), full.program.moves.len());
+            let mut next = 0;
+            let mut volume = 0.;
+            while next < run.program.moves.len() {
+                let v = run.advance_page().unwrap();
+                assert!(v["alarm"].is_null(), "{v}");
+                assert_eq!(v["start"], next);
+                assert_eq!(v["initial_removed"].as_f64(), Some(volume));
+                assert_eq!(run.next, (next + page).min(run.program.moves.len()));
+                next = run.next;
+                volume = run.stock.removed;
+            }
+            assert_eq!(run.stock.encode(), full.stock.encode());
+            assert_eq!(run.volumes, full.volumes);
+            assert_eq!(run.cutting_summary(), full.cutting_summary());
+            assert_eq!(
+                serde_json::to_value(&run.program.changes).unwrap(),
+                serde_json::to_value(&full.program.changes).unwrap()
+            );
+            run.seek(0.);
+            run.seek(f64::MAX);
+            assert_eq!(run.stock.encode(), full.stock.encode());
+        }
+    }
+    #[test]
+    fn later_page_alarm_stops_at_global_line() {
+        let mut s = split(Setup::default(), "G0 Z10\nG0 X8\nG0 Z-4\nG0 X10\nM30", 2);
+        assert!(s.advance_page().unwrap()["alarm"].is_null());
+        while s.blocked.is_none() {
+            s.advance_page().unwrap();
+        }
+        assert_eq!(s.blocked.as_ref().unwrap().line, 3);
+        assert!(s.advance_page().is_err());
+        assert_eq!(s.stock.removed, 0.);
+    }
+    #[test]
+    fn over_desktop_limit_without_one_large_vector() {
+        let code = format!("G90\n{}M30\n", "G0 Z5\nG0 Z55\n".repeat(140001));
+        let s = Setup::default();
+        assert!(Program::parse(&code, &s).is_err());
+        let p = Program::segmented(&code, &s).unwrap();
+        assert!(p.moves.len() > MAX_PROGRAM_MOVES);
+        assert!(p.moves.pages() > 40);
+        assert!(p.moves.chunk(0, p.moves.len()).len() <= 32768);
+    }
 }

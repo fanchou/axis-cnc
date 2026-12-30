@@ -3,7 +3,7 @@
 use super::*;
 use crate::{program::Motion, sweep};
 const MAX_MICRO_RAYS: usize = 6_400_000;
-pub(super) const BATCH:usize=MAX_MICRO_RAYS/(BLOCK*10*BLOCK*10);
+pub(super) const BATCH: usize = MAX_MICRO_RAYS / (BLOCK * 10 * BLOCK * 10);
 const LIMIT_UM: f64 = 20.;
 
 pub(crate) fn micro(
@@ -92,7 +92,12 @@ pub(super) fn tiles(
     let extent = stock.step * BLOCK as f32;
     let grid = |xy: Vec2| ((xy - stock.origin) / extent).floor().as_uvec2();
     let mut refs = 0usize;
-    for (i, m) in sim.program.moves.range(first..sim.program.moves.len()).enumerate() {
+    for (i, m) in sim
+        .program
+        .moves
+        .range(first..sim.program.moves.len())
+        .enumerate()
+    {
         let (bodies, cut) = parts(&setup, m);
         let mut mark = |s: &sweep::Sweep| -> Result<(), String> {
             if s.min.z >= 0. || s.max.z < stock.floor {
@@ -134,7 +139,10 @@ pub(super) fn tiles(
     let order: Vec<_> = (0..regions.len())
         .filter(|&k| !regions[k].moves.is_empty())
         .collect();
-    if order.is_empty() || (!sim.program.moves.segmented() && order.len() * (BLOCK * factor).pow(2) > MAX_MICRO_RAYS) {
+    if order.is_empty()
+        || (!sim.program.moves.segmented()
+            && order.len() * (BLOCK * factor).pow(2) > MAX_MICRO_RAYS)
+    {
         return Err("微刀窗口为空或全覆盖超过容量，不能降采样".into());
     }
     Ok(order)
@@ -149,7 +157,7 @@ pub(super) fn apply(
     let setup = local_setup(sim);
 
     for &i in &region.moves {
-        let m = &sim.program.moves[first+i];
+        let m = &sim.program.moves[first + i];
         let (bodies, cut) = parts(&setup, m);
         for (body, name) in &bodies[usize::from(cut)..] {
             if grid.stock_hits(body, 0.00001, false) {
@@ -176,29 +184,49 @@ pub(super) fn apply(
 }
 #[derive(Default)]
 pub(super) struct Totals {
-    removed:Vec<f64>, before:Measure, pub batches:Vec<Value>, tiles:usize,
+    removed: Vec<f64>,
+    before: Measure,
+    pub batches: Vec<Value>,
+    tiles: usize,
 }
 impl Totals {
-pub(super) fn add(&mut self, windows:&[Measure],count:usize)->Result<(),String>{
-    let rays=windows.iter().map(|w|w.rays).sum::<usize>();
-    if rays==0 || rays>MAX_MICRO_RAYS {return Err("微刀窗口批次超过预算".into())}
-    self.batches.push(json!({"start":self.tiles,"tiles":windows.len(),"rays":rays}));
-    self.tiles+=windows.len();
-    self.removed.resize(count,0.);
-    for w in windows {
-        let b=w.before.as_ref().ok_or("缺少微刀前置库存")?;
-        self.before.out_high+=b.out_high;
-        self.before.out_deep+=b.out_deep;
-        self.before.over+=b.over;
-        self.before.left+=b.left;
-        for &(i,v) in &w.removed{self.removed[i]+=v;}
+    pub(super) fn add(&mut self, windows: &[Measure], count: usize) -> Result<(), String> {
+        let rays = windows.iter().map(|w| w.rays).sum::<usize>();
+        if rays == 0 || rays > MAX_MICRO_RAYS {
+            return Err("微刀窗口批次超过预算".into());
+        }
+        self.batches
+            .push(json!({"start":self.tiles,"tiles":windows.len(),"rays":rays}));
+        self.tiles += windows.len();
+        self.removed.resize(count, 0.);
+        for w in windows {
+            let b = w.before.as_ref().ok_or("缺少微刀前置库存")?;
+            self.before.out_high += b.out_high;
+            self.before.out_deep += b.out_deep;
+            self.before.over += b.over;
+            self.before.left += b.left;
+            for &(i, v) in &w.removed {
+                self.removed[i] += v;
+            }
+        }
+        Ok(())
     }
-    Ok(())
 }
-}
-pub(super) fn finish(sim:&Simulation,target:&Target,first:usize,totals:Totals,after:&Measure,pitch:glam::DVec2)->Result<Value,String>{
-    let tail=sim.program.moves.range(first..sim.program.moves.len());
-    let Totals{removed,before,batches,tiles}=totals;
+pub(super) fn finish(
+    sim: &Simulation,
+    target: &Target,
+    first: usize,
+    totals: Totals,
+    after: &Measure,
+    pitch: glam::DVec2,
+) -> Result<Value, String> {
+    let tail = sim.program.moves.range(first..sim.program.moves.len());
+    let Totals {
+        removed,
+        before,
+        batches,
+        tiles,
+    } = totals;
     let mut flex = 0_f64;
     let mut load = 0_f64;
     let mut at = 0;

@@ -378,14 +378,15 @@ pub(crate) fn audit(
         return Err("请选取翻面后的有效行号".into());
     }
     let tail = || moves.range(first..moves.len());
-    let gap = tail()
-        .fold(gap, |g, m| min_gap(&sim.setup.tools[m.tool], g));
+    let gap = tail().fold(gap, |g, m| min_gap(&sim.setup.tools[m.tool], g));
     // A cut already inside a shell cannot be certified by boundary checks.
     if moves[first].from.pos.z < 3. || moves[first].from.a != 0. {
         return Err("须从 A0 安全退刀位置开始检查".into());
     }
     let tool_bodies: Vec<_> = sim.setup.tools.iter().map(bodies).collect();
-    let rows: Vec<_> = (first..moves.len()).into_par_iter().map(|i|&moves[i])
+    let rows: Vec<_> = (first..moves.len())
+        .into_par_iter()
+        .map(|i| &moves[i])
         .filter_map(|m| {
             let a = Pose::from(m.from);
             let b = Pose::from(m.to);

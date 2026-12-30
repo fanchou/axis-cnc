@@ -97,7 +97,7 @@ impl Cycle {
         }
         duration
     }
-    pub fn schedule<T: std::ops::Index<usize,Output=Motion>+?Sized>(&mut self, moves: &T) {
+    pub fn schedule<T: std::ops::Index<usize, Output = Motion> + ?Sized>(&mut self, moves: &T) {
         let m = &moves[self.dock];
         self.start = moves[self.first].start;
         self.end = moves[self.last].end;

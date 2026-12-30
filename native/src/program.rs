@@ -1,7 +1,7 @@
 //! TCP program in the work coordinate system. Coordinates are millimetres, angles degrees.
 mod pages;
-pub use pages::Moves;
 use glam::{vec3, Mat4, Vec2, Vec3};
+pub use pages::Moves;
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
 
@@ -681,10 +681,15 @@ impl Program {
     pub(crate) fn refined(code: &str, setup: &Setup) -> Result<Self, String> {
         Self::parse_bound(code, setup, 2 * MAX_PROGRAM_MOVES, None)
     }
-    pub(crate) fn segmented(code:&str,setup:&Setup)->Result<Self,String>{
-        Self::parse_bound(code,setup,MAX_PROGRAM_MOVES,Some(pages::PAGE))
+    pub(crate) fn segmented(code: &str, setup: &Setup) -> Result<Self, String> {
+        Self::parse_bound(code, setup, MAX_PROGRAM_MOVES, Some(pages::PAGE))
     }
-    pub(crate) fn parse_bound(code: &str, setup: &Setup, max_moves: usize,page:Option<usize>) -> Result<Self, String> {
+    pub(crate) fn parse_bound(
+        code: &str,
+        setup: &Setup,
+        max_moves: usize,
+        page: Option<usize>,
+    ) -> Result<Self, String> {
         setup.validate()?;
         if code.len() > MAX_PROGRAM_BYTES {
             return Err(format!("程序超过 {} MB", MAX_PROGRAM_BYTES / 1_000_000));
@@ -711,7 +716,7 @@ impl Program {
             ended: false,
             line: 0,
             blocks: Moves::new(page),
-            line_start:0,
+            line_start: 0,
             magazine: vec![0],
             changes: vec![],
             initial_return: true,
@@ -719,7 +724,9 @@ impl Program {
         };
         for (i, line) in code.trim_start_matches('\u{feff}').lines().enumerate() {
             p.line = i + 1;
-            if p.blocks.segmented(){p.line_start=p.blocks.len();}
+            if p.blocks.segmented() {
+                p.line_start = p.blocks.len();
+            }
             if p.line > MAX_PROGRAM_LINES {
                 return Err(format!("超过 {} 万行限制", MAX_PROGRAM_LINES / 10_000));
             }
@@ -757,12 +764,13 @@ impl Program {
                 p.magazine.push(i);
             }
         }
+        let flip = p.blocks.iter().position(|m| m.kind == FLIP_X);
         let mut program = Self {
             end_line: p.line,
             changes: p.changes,
             magazine: p.magazine,
             pockets: setup.drive.pockets,
-            flip: p.blocks.iter().position(|m| m.kind == FLIP_X),
+            flip,
             moves: p.blocks,
             total: 0.,
             length: 0.,
@@ -819,20 +827,23 @@ impl Program {
                 .min(corner)
                 .min((prev.entry.powi(2) + 2. * a * prev.len).sqrt());
         }
-        let mut exit=0_f32;
+        let mut exit = 0_f32;
         for i in (0..n).rev() {
-            let m=&mut self.moves[i];
-            m.entry=m.entry.min((exit.powi(2)+2.*a*m.len).sqrt());
-            exit=m.entry;
+            let m = &mut self.moves[i];
+            m.entry = m.entry.min((exit.powi(2) + 2. * a * m.len).sqrt());
+            exit = m.entry;
         }
         let mut turns = 0.;
         for i in 0..n {
-let exit=if i+1<n {self.moves[i+1].entry}else{0.};
-let m=&mut self.moves[i];
+            let exit = if i + 1 < n {
+                self.moves[i + 1].entry
+            } else {
+                0.
+            };
+            let m = &mut self.moves[i];
             m.start = self.total;
             m.turns = turns;
             if m.len > 0. {
-
                 m.peak = m
                     .cap
                     .min((a * m.len + (m.entry * m.entry + exit * exit) * 0.5).sqrt());
@@ -1331,7 +1342,8 @@ impl Parser<'_> {
             self.move_to(if n == count { end } else { b }, self.mode)?;
             // Limit centripetal acceleration independently from the linear ramps.
             let radial_cap = (r * self.setup.accel).sqrt();
-            for index in start_index..self.blocks.len() {let m=&mut self.blocks[index];
+            for index in start_index..self.blocks.len() {
+                let m = &mut self.blocks[index];
                 let delta = m.to.pos - m.from.pos;
                 let planar = delta[i].hypot(delta[j]);
                 if planar > 0. {
@@ -1369,7 +1381,10 @@ impl Parser<'_> {
             .max(turn / 1.)
             .ceil()
             .max(1.) as usize;
-        if n > self.max_moves.saturating_sub(self.blocks.len()-self.line_start) {
+        if n > self
+            .max_moves
+            .saturating_sub(self.blocks.len() - self.line_start)
+        {
             return Err(format!(
                 "细分后超过 {} 万运动段，请分段加载",
                 self.max_moves / 10_000
@@ -1414,7 +1429,7 @@ impl Parser<'_> {
             } else {
                 0.
             });
-        if self.blocks.len()-self.line_start >= self.max_moves {
+        if self.blocks.len() - self.line_start >= self.max_moves {
             return Err("程序运动段过多".into());
         }
         if len > 0. || wait > 0. {

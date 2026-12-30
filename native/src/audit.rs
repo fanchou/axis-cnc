@@ -510,7 +510,8 @@ fn transfer(sim: &Simulation) -> Result<Value, String> {
     while pos < end {
         if batch_cooldown == 0 && pos + 32 <= end {
             vols.clear();
-            let committed = g.execute_batch(&sim.setup, moves.chunk(pos,end), batch_cap, &mut vols);
+            let committed =
+                g.execute_batch(&sim.setup, moves.chunk(pos, end), batch_cap, &mut vols);
             if committed > 0 {
                 pos += committed;
                 if committed >= batch_cap {
@@ -611,7 +612,7 @@ pub(crate) fn complete(
 ) {
     let start = std::time::Instant::now();
     out["qualified"] = json!(false);
-    out["execution"]=sim.execution();
+    out["execution"] = sim.execution();
     if out["rotary"].is_null() {
         out["rotary"] = rotary(sim);
     }

@@ -42,6 +42,7 @@ struct Trial<'a> {
     prev: String,
     code: String,
     micro: bool,
+    gap: f64,
     feed: u32,
     threshold: f64,
 }
@@ -106,7 +107,7 @@ impl Trial<'_> {
             let prog = Program::parse(&nc, s).map_err(|e| Issue::Alarm(k, e))?;
             for m in prog.moves.iter().filter(|m| m.line > skip) {
                 if k == 0 {
-                    if let Some(name) = guard::collision(self.idx, m, &s.tools[m.tool], GAP) {
+                    if let Some(name) = guard::collision(self.idx, m, &s.tools[m.tool], self.gap) {
                         return Err(Issue::Block(name.into()));
                     }
                 }
@@ -196,7 +197,16 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
             })
             .ok_or("应使用已安装的球刀或平底刀")?;
         let prefix = format!("(HUB REST T{id})\nG90 G21 G17\nT{id} M6\nM3 S10500\nM8\n");
+        let gap = match input.get("reserve_mm") {
+            None => GAP,
+            Some(v) if t.is_micro() => v
+                .as_f64()
+                .filter(|x| (GAP..=0.02).contains(x))
+                .ok_or("微刀预留间隙无效")?,
+            _ => return Err("预留间隙仅允许微刀追加".into()),
+        };
         let mut trial = Trial {
+            gap,
             idx: &idx,
             setups: &setups,
             stock: seed.clone(),
@@ -258,7 +268,7 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
                         .ok_or("无法复核挠度")?;
                     if pass == 0 {
                         raw_flex[k] = flex[k];
-                        let guard = guard::audit(&check, target, 1, GAP)?;
+                        let guard = guard::audit(&check, target, 1, gap)?;
                         if k == 0 {
                             sweep = guard.clone()
                         }

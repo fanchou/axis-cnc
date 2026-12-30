@@ -1740,7 +1740,8 @@ impl Renderer {
                         return Err("细网格工序必须由原始规则毛坯复算".into());
                     }
                     replay =
-                        self.sim.replay_fine(audit::finer(&self.sim.setup)?, &self.source, None)?;
+                        self.sim
+                            .replay_fine(audit::finer(&self.sim.setup)?, &self.source, None)?;
                     &mut replay
                 } else {
                     &mut self.sim
@@ -2021,10 +2022,14 @@ impl Renderer {
         if let Some(text) = input["geometry"]["blank"].as_str() {
             blank = Some(stock::Stock::decode(&setup, text)?);
         }
-        let sim = if input["segmented"]==true{
-     if action!="load" || blank.is_some() || input["retain"]==true{return Err("分段执行需要完整程序与原始规则毛坯".into())}
-     Simulation::segmented(setup,&code)?
- }else{Simulation::with_stock(setup, &code, blank)?};
+        let sim = if input["segmented"] == true {
+            if action != "load" || blank.is_some() || input["retain"] == true {
+                return Err("分段执行需要完整程序与原始规则毛坯".into());
+            }
+            Simulation::segmented(setup, &code)?
+        } else {
+            Simulation::with_stock(setup, &code, blank)?
+        };
         if matches!(action, "example" | "workpiece") {
             if let Some(data) = &original {
                 target = Some(cam::Target::read(data, &sim.setup, &sim.stock)?);

@@ -269,88 +269,94 @@ fn replay<const FACTOR: usize>(
     let mut m = Measure::default();
     let mut coarse_left = 0.;
     let mut coarse_over = 0.;
-    let mut totals=micro::Totals::default();
+    let mut totals = micro::Totals::default();
     // Compute whole-motion loads only after every disjoint tile contributes.
-    let batch=if first.is_some(){micro::BATCH}else{order.len().max(1)};
-    for keys in order.chunks(batch){
-    let windows: Vec<Measure> = keys
-        .par_iter()
-        .map(|&k| -> Result<Measure, String> {
-            let r = &regions[k];
-            let (x0, y0) = (k % nx * BLOCK, k / nx * BLOCK);
-            let mut local = setup.clone();
-            local.width = ((stock.cols - x0).min(BLOCK) * FACTOR) as f32;
-            local.depth = ((stock.rows - y0).min(BLOCK) * FACTOR) as f32;
-            local.pitch = 1.;
-            local.round = false;
-            let mut grid = Stock::new(&local);
-            grid.origin = (stock.origin.as_dvec2()
-                + dvec2(x0 as f64, y0 as f64) * stock.exact_step)
-                .as_vec2();
-            grid.exact_step = pitch;
-            grid.step = pitch.as_vec2();
-            let origin = grid.origin.as_dvec2();
-            let cols = grid.cols;
-            if setup.round || preform.is_some() {
-                let blank = preform
-                    .as_ref()
-                    .map(|b| rays(&grid, &b.facets))
-                    .transpose()?;
-                let filled = grid.fill_projection(|x, y, col| {
-                    if let Some(ref model) = blank {
-                        *col = design(&model[y * cols + x]);
-                    } else if (origin + (dvec2(x as f64, y as f64) + 0.5) * pitch)
-                        .as_vec2()
-                        .length()
-                        <= setup.width * 0.5
-                    {
-                        col.push(Span::new(-setup.height, 0.));
+    let batch = if first.is_some() {
+        micro::BATCH
+    } else {
+        order.len().max(1)
+    };
+    for keys in order.chunks(batch) {
+        let windows: Vec<Measure> = keys
+            .par_iter()
+            .map(|&k| -> Result<Measure, String> {
+                let r = &regions[k];
+                let (x0, y0) = (k % nx * BLOCK, k / nx * BLOCK);
+                let mut local = setup.clone();
+                local.width = ((stock.cols - x0).min(BLOCK) * FACTOR) as f32;
+                local.depth = ((stock.rows - y0).min(BLOCK) * FACTOR) as f32;
+                local.pitch = 1.;
+                local.round = false;
+                let mut grid = Stock::new(&local);
+                grid.origin = (stock.origin.as_dvec2()
+                    + dvec2(x0 as f64, y0 as f64) * stock.exact_step)
+                    .as_vec2();
+                grid.exact_step = pitch;
+                grid.step = pitch.as_vec2();
+                let origin = grid.origin.as_dvec2();
+                let cols = grid.cols;
+                if setup.round || preform.is_some() {
+                    let blank = preform
+                        .as_ref()
+                        .map(|b| rays(&grid, &b.facets))
+                        .transpose()?;
+                    let filled = grid.fill_projection(|x, y, col| {
+                        if let Some(ref model) = blank {
+                            *col = design(&model[y * cols + x]);
+                        } else if (origin + (dvec2(x as f64, y as f64) + 0.5) * pitch)
+                            .as_vec2()
+                            .length()
+                            <= setup.width * 0.5
+                        {
+                            col.push(Span::new(-setup.height, 0.));
+                        }
+                        Ok(())
+                    });
+                    // Windows outside the circular stock can legitimately be empty.
+                    if grid.initial != 0. {
+                        filled?;
                     }
-                    Ok(())
-                });
-                // Windows outside the circular stock can legitimately be empty.
-                if grid.initial != 0. {
-                    filled?;
                 }
-            }
-            grid.replay_window_prepped(
-                r.cuts
-                    .iter()
-                    .map(|&i| (&cuts[i as usize], prepped[i as usize].as_ref().unwrap())),
-            );
-            let faces: Vec<_> = r.faces.iter().map(|&i| target.facets[i as usize]).collect();
-            let mut local = Measure::default();
-            let design_rays = rays(&grid, &faces)?;
-            if let Some(start) = first {
-                let mut before = Measure::default();
-                before.add(&grid, &design_rays, &faces, tol);
-                local.before = Some(Box::new(before));
-                micro::apply(sim, start, r, &mut grid, &mut local)?;
-            }
-            local.add(&grid, &design_rays, &faces, tol);
-            Ok(local)
-        })
-        .collect::<Result<_, _>>()?;
-    if let Some(start)=first{totals.add(&windows,sim.program.moves.len()-start)?;}
-    for (v, k) in windows.iter().zip(keys) {
-        coarse_left += regions[*k].coarse;
-        coarse_over += regions[*k].missing;
-        m.rays += v.rays;
-        m.high += v.high;
-        m.deep += v.deep;
-        let remaining = 256 - m.examples.len();
-        m.examples.extend(v.examples.iter().take(remaining));
-        m.out_high += v.out_high;
-        m.out_deep += v.out_deep;
-        m.left += v.left;
-        m.over += v.over;
-        if v.peak_left.0 > m.peak_left.0 {
-            m.peak_left = v.peak_left;
+                grid.replay_window_prepped(
+                    r.cuts
+                        .iter()
+                        .map(|&i| (&cuts[i as usize], prepped[i as usize].as_ref().unwrap())),
+                );
+                let faces: Vec<_> = r.faces.iter().map(|&i| target.facets[i as usize]).collect();
+                let mut local = Measure::default();
+                let design_rays = rays(&grid, &faces)?;
+                if let Some(start) = first {
+                    let mut before = Measure::default();
+                    before.add(&grid, &design_rays, &faces, tol);
+                    local.before = Some(Box::new(before));
+                    micro::apply(sim, start, r, &mut grid, &mut local)?;
+                }
+                local.add(&grid, &design_rays, &faces, tol);
+                Ok(local)
+            })
+            .collect::<Result<_, _>>()?;
+        if let Some(start) = first {
+            totals.add(&windows, sim.program.moves.len() - start)?;
         }
-        if v.peak_over.0 > m.peak_over.0 {
-            m.peak_over = v.peak_over;
+        for (v, k) in windows.iter().zip(keys) {
+            coarse_left += regions[*k].coarse;
+            coarse_over += regions[*k].missing;
+            m.rays += v.rays;
+            m.high += v.high;
+            m.deep += v.deep;
+            let remaining = 256 - m.examples.len();
+            m.examples.extend(v.examples.iter().take(remaining));
+            m.out_high += v.out_high;
+            m.out_deep += v.out_deep;
+            m.left += v.left;
+            m.over += v.over;
+            if v.peak_left.0 > m.peak_left.0 {
+                m.peak_left = v.peak_left;
+            }
+            if v.peak_over.0 > m.peak_over.0 {
+                m.peak_over = v.peak_over;
+            }
         }
-    }
     }
     if let Some(start) = first {
         return micro::finish(sim, target, start, totals, &m, pitch);

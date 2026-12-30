@@ -31,6 +31,7 @@ jobs:
             native/src/metrology.rs
             native/src/audit.rs
             native/src/rest.rs
+            native/src/routing.rs
             native/src/ball_cam/guard.rs
             native/src/adaptive.rs
             native/src/adaptive/micro.rs
@@ -42,3 +43,4 @@ jobs:
           name: axis-sim
           path: native/target/release/libcnc_engine.so
           retention-days: 1
+      - run: cargo test --locked --release --lib --manifest-path native/Cargo.toml segmented_tests -- --test-threads=1
