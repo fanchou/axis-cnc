@@ -1670,6 +1670,16 @@ impl Renderer {
                     input,
                 );
             }
+            "rest_regions" => {
+                if self.sim.seek(f64::MAX).alarm.is_some() {
+                    return Err("存在报警，无法分析余料".into());
+                }
+                return solid::rest_regions(
+                    self.target.as_ref().ok_or("缺少三维目标")?,
+                    &self.sim.stock,
+                    &self.sim.setup.tolerance,
+                );
+            }
             "rest_scope" => return rest::scope(&self.sim, &self.source, input),
             "rest_auto" => {
                 return rest::automatic(

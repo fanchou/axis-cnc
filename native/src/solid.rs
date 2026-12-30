@@ -120,6 +120,54 @@ pub(crate) fn excess(target: &Target, stock: &Stock) -> Result<Vec<(glam::Vec2, 
     Ok(out)
 }
 
+/// Localize the *excess* half of outside_band without changing its verdict.
+/// The final report still needs every direction and the original blank.
+pub(crate) fn rest_regions(
+    target: &Target,
+    stock: &Stock,
+    tol: &Tolerance,
+) -> Result<Value, String> {
+    closed(target)?;
+    let idx = crate::ball_cam::BallIndex::build(&target.facets);
+    let gaps = excess(target, stock)?;
+    let limit = tol.left_mm as f64;
+    let mut regions = Vec::new();
+    let mut columns = 0;
+    let mut i = 0;
+    while i < gaps.len() {
+        let xy = gaps[i].0;
+        let begin = i;
+        let mut length = 0.;
+        while i < gaps.len() && gaps[i].0 == xy {
+            length += (gaps[i].1.hi - gaps[i].1.lo) as f64;
+            i += 1;
+        }
+        if length <= limit {
+            continue;
+        }
+        let band = idx.band(xy.x as f64, xy.y as f64, limit);
+        let previous = regions.len();
+        for (_, span) in &gaps[begin..i] {
+            let mut bottom = span.lo as f64;
+            let top = span.hi as f64;
+            for &(lo, hi) in &band {
+                if lo > bottom && top > bottom {
+                    regions.push([xy.x as f64, xy.y as f64, bottom, lo.min(top)]);
+                }
+                bottom = bottom.max(hi);
+            }
+            if bottom < top {
+                regions.push([xy.x as f64, xy.y as f64, bottom, top]);
+            }
+        }
+        if regions.len() > 200_000 {
+            return Err("带外余料区间过多，请缩小任务范围".into());
+        }
+        columns += usize::from(previous != regions.len());
+    }
+    Ok(json!({"columns":columns,"spans":regions,"left_mm":limit}))
+}
+
 /// Vertical plane through the centres of one row or column of the Z stock.
 /// Report the stock itself and both signed differences, including cavities.
 /// Each strip has a horizontal cell index and two Z boundaries, in mm.
