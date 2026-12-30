@@ -1,0 +1,50 @@
+name: Extended hub contact and full micro link replay
+on:
+  push:
+    branches: [feat/hl-rest-routing]
+    paths:
+      - '.github/workflows/hl-finish.yml'
+      - 'cad/advanced/hl/hub_finish.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 280
+    env:
+      RAYON_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      XDG_RUNTIME_DIR: /tmp/axis-runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+          save-if: 'false'
+      - name: Install offline simulation dependencies
+        run: |
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update -qq
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan1 python3-numpy
+      - name: Build production engine
+        run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
+      - name: Retrieve previous proposal recipes if still available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: polish-impeller
+          path: prior
+          run-id: 52743017365
+          github-token: ${{ github.token }}
+      - name: Run compound finishing and independently inspect the retimed result
+        run: /usr/bin/python3 -u -m cad.advanced.hl.hub_finish --lib native/target/release/libcnc_engine.so --prior prior --out reports/finish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finish-impeller
+          path: reports/finish/
+          retention-days: 14

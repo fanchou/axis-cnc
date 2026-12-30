@@ -67,3 +67,24 @@ class HubTests(unittest.TestCase):
         self.assertEqual(plan.call_args_list[1].args[1], source)
         self.assertEqual(result['initial'], result['final'])
         self.assertNotIn('selected', result['rounds'][0])
+
+    def test_fan_starts_at_probe_and_stays_on_surface(self):
+        from .hub_finish import fan
+        faces = np.array([[[-3., -3., 0.], [3., -3., 0.], [0., 3., 0.]]])
+        high = dict(point=[0, 0, 0], normal=[0, 0, 1], signed_mm=.057)
+        paths = fan(faces, [high], dict(diameter=.18))
+        self.assertEqual(len(paths), 12)
+        for path in paths:
+            np.testing.assert_allclose(path[0], [0, 0, .005, 0, 0, 1], atol=1e-10)
+            np.testing.assert_allclose(np.asarray(path)[:, 2], .005, atol=1e-10)
+            self.assertAlmostEqual(np.linalg.norm(path[-1][:2]), .85)
+        self.assertEqual(fan(faces + 5, [high], dict(diameter=.18)), [])
+
+    def test_extended_scope_must_cover_every_new_move(self):
+        from .hub_finish import check_scope
+        old = dict(segments=100, scope=dict(tools=[13], moves=20))
+        new = dict(segments=200, scope=dict(tools=[13], moves=120))
+        check_scope(new, old, dict(id=13))
+        new['scope']['moves'] -= 1
+        with self.assertRaises(ValueError):
+            check_scope(new, old, dict(id=13))

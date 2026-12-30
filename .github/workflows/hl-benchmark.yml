@@ -12,6 +12,7 @@ on:
       - 'cad/advanced/hl/root_batch.py'
       - 'cad/advanced/hl/root_polish.py'
       - 'cad/advanced/hl/hub_search.py'
+      - 'cad/advanced/hl/hub_finish.py'
       - 'cad/advanced/hl/inverse.py'
       - 'cad/advanced/hl/tool_search.py'
       - 'cad/advanced/hl/reach.py'
