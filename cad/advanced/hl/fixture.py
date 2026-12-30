@@ -8,21 +8,26 @@ from .replay import Axis, project, isolated
 from .candidates import require
 
 
-def slot_stl(width, length):
+def slot_stl(width, length, shoulder=False):
     w = width / 2
     ring = [(-w, -6), (w, -6), (w, 0), (4, 0), (4, -1), (-4, -1), (-4, 0), (-w, 0)]
+    if shoulder:
+        ring = [(-w, -6), (w, -6), (w, -1), (-4, -1), (-4, 0), (-w, 0)]
     points = [(x, y, z) for y in (-length / 2, length / 2) for x, z in ring]
     faces = [(1, 2, 3), (1, 3, 4), (0, 1, 4), (0, 4, 5), (0, 5, 6), (0, 6, 7)]
-    triangles = faces + [(c + 8, b + 8, a + 8) for a, b, c in faces]
-    for a in range(8):
-        b = (a + 1) % 8
-        triangles.extend([(a, a + 8, b + 8), (a, b + 8, b)])
+    if shoulder:
+        faces = [(0, 1, 3), (1, 2, 3), (0, 3, 4), (0, 4, 5)]
+    n = len(ring)
+    triangles = faces + [(c + n, b + n, a + n) for a, b, c in faces]
+    for a in range(n):
+        b = (a + 1) % n
+        triangles.extend([(a, a + n, b + n), (a, b + n, b)])
     return struct.pack('<80sI', b'slot', len(triangles)) + b''.join(
         struct.pack('<12fH', 0, 0, 0, *points[a], *points[b], *points[c], 0)
         for a, b, c in triangles)
 
 
-def fixture(lib, width=20, length=12):
+def fixture(lib, width=20, length=12, shoulder=False):
     setup = dict(width=width, depth=length, height=6, round=False, bonded=True,
                  jaw=0, pitch=.125, rapid=9000, accel=650, material='aluminum',
                  kc=750, density=2.7, precise_arcs=True,
@@ -30,14 +35,15 @@ def fixture(lib, width=20, length=12):
                              flute=8, length=20, teeth=2) for i, d in [(1, 2), (2, 4)]])
     with tempfile.TemporaryDirectory() as tmp, Axis(lib) as axis:
         path = Path(tmp) / 'slot.stl'
-        path.write_bytes(slot_stl(width, length))
+        path.write_bytes(slot_stl(width, length, shoulder))
         job = axis('reference', path=str(path), setup=setup, code='G0 Z26\nG0 Z25\nM30\n')
         source = project(axis, job)
     half = length / 2 + 3
     rest = dict(op='rest_auto', tool=1, mode='fixed', angle=0, c=0,
                 step=.25, depth=.5, feed=380, rpm=8200, directions=[0])
+    rows = [-1.99, 1.9, 5.8] if shoulder else [-1.99, 0, 1.99]
     route = dict(op='route_plan', tool=2, mode='fixed', feed=180, split=1, min_mm3=.002,
-                 paths=[[[x, y, -.99, 0, 0] for y in (-half, half)] for x in [-1.99, 0, 1.99]])
+                 paths=[[[x, y, -.99, 0, 0] for y in (-half, half)] for x in rows])
     return source, [rest, route]
 
 

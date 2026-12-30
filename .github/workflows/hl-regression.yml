@@ -47,14 +47,13 @@ jobs:
         run: |
           cargo test --locked --release --lib --manifest-path native/Cargo.toml rest::hl_tests
           python3 -u -m cad.advanced.hl.fixture native/target/release/libcnc_engine.so
-      - name: Replay eleven projects
-        if: hashFiles('cad/advanced/hl/benchmark.py') != ''
-        run: python3 -u -m cad.advanced.hl.benchmark --lib native/target/release/libcnc_engine.so --out reports/hl
+      - name: Compare trained and baseline order on an unseen shoulder
+        run: python3 -u -m cad.advanced.hl.demo native/target/release/libcnc_engine.so reports/hl/demo
       - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('reports/hl/**') != ''
+        if: always() && hashFiles('reports/hl/demo/**') != ''
         with:
-          name: hl-regression
-          path: reports/hl/
+          name: hl-experiment
+          path: reports/hl/demo/
           retention-days: 14
       - name: Enforce rustfmt
         if: steps.fmt.outcome == 'failure'
