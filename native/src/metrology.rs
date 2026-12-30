@@ -409,6 +409,8 @@ pub fn report(sim: &Simulation, target: &Target, original: Option<&[u8]>) -> Val
         "local":(skipped+readings.len())-initial,
         "side":readings.iter().filter(|s|s.2.z.abs()<0.5).count(),
         "over":worst(-1.),"left":worst(1.),
+        "excess":readings.iter().filter(|s| s.0>lim.left_mm).take(512)
+            .map(|s| json!({"signed_mm":s.0,"point":s.1.to_array(),"normal":s.2.to_array()})).collect::<Vec<_>>(),
         "deep":readings.iter().filter(|s|s.0< -lim.over_mm).count(),
         "high":readings.iter().filter(|s|s.0>lim.left_mm).count()})
 }

@@ -57,7 +57,7 @@ def project(axis, job):
     return dict(setup=job['setup'], code=job['code'], geometry=axis('geometry'))
 
 
-def inspect(axis, source, start=None, probes=None, *, segmented=False):
+def inspect(axis, source, start=None, probes=None, *, segmented=False, air_from=None):
     mode = dict(segmented=True) if segmented else {}
     job = axis('load', setup=source['setup'], code=source['code'], geometry=source['geometry'], **mode)
     if job['code'] != source['code'] or job['setup'] != source['setup']:
@@ -72,7 +72,7 @@ def inspect(axis, source, start=None, probes=None, *, segmented=False):
             boundaries.append(page)
             if page['alarm'] is not None:
                 break
-    report = axis('inspect_all')
+    report = axis('inspect_all', **({} if air_from is None else dict(air_from=air_from)))
     result = {k: job[k] for k in ('ended', 'total', 'flip', 'custom', 'segments')}
     result.update(project=digest(source), report=report)
     if segmented:

@@ -10,6 +10,7 @@ mod contact;
 mod feed;
 mod guide;
 mod lateral;
+mod links;
 mod material;
 mod metrology;
 mod motion;
@@ -1649,6 +1650,7 @@ impl Renderer {
                     self.original.as_deref(),
                     &mut result,
                 );
+                links::propose(&self.sim, &self.source, &mut result, &input["air_from"])?;
                 return Ok(result);
             }
             "micro_audit" => {

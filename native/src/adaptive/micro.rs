@@ -235,6 +235,7 @@ pub(super) fn finish(
     // NC line so the planner can retime just the new suffix and replay it.
     let mut hot_lines = std::collections::BTreeMap::<usize, f64>::new();
     let mut total = 0.;
+    let links = crate::links::runs(sim, first, Some(&removed));
     for (m, volume) in tail.zip(removed) {
         if volume <= 0. {
             continue;
@@ -280,7 +281,7 @@ pub(super) fn finish(
         && after.over <= before.over + 1e-9
         && after.out_high <= before.out_high;
     Ok(
-        json!({"tiles":tiles,"batches":batches,"rays":after.rays,"step":pitch.to_array(),"complete":true,"sweep":guard,
+        json!({"link_runs":links,"tiles":tiles,"batches":batches,"rays":after.rays,"step":pitch.to_array(),"complete":true,"sweep":guard,
        "removed_mm3":total,"peak_force_n":force,"peak_load":load,"peak_um":flex,"peak_line":at,"hot_lines_um":hot_lines,"limit_um":LIMIT_UM,
        "before":[before.out_high,before.out_deep],"outside":[after.out_high,after.out_deep],
        "deep":after.deep,"missing_mm3":after.over,"prior_missing_mm3":before.over,"residual_mm3":after.left,

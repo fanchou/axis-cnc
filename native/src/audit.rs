@@ -405,7 +405,7 @@ pub fn refine_target(sim: &Simulation, source: &str, stl: Option<&[u8]>) -> Resu
     let v0 = sim.stock.removed;
     let v1 = check.stock.removed;
     Ok(
-        json!({"execution":check.execution(),"coarse":pitch,"fine":s.pitch,"volume":v1,"old_volume":v0,
+        json!({"link_runs":crate::links::runs(&check,0,None),"execution":check.execution(),"coarse":pitch,"fine":s.pitch,"volume":v1,"old_volume":v0,
        "total":check.program.total,"ended":check.program.ended,
        "delta":v1-v0,"pct":(v1-v0).abs()*100./v1.max(1e-9),"time":end.time,"alarm":end.alarm,
        "profile":profile,"solid":solid,"surface_band":surface_band,"support":grip,"peak_load":process["ratio"],"nodes":check.stock.cols*check.stock.rows}),
