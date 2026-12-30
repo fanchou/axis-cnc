@@ -1,0 +1,48 @@
+name: Offline rest machining regression
+on:
+  push:
+    branches: [feat/hl-rest-routing]
+    paths:
+      - '.github/workflows/hl-regression.yml'
+      - 'cad/advanced/hl/**'
+      - 'native/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RAYON_NUM_THREADS: '3'
+      XDG_RUNTIME_DIR: /tmp/axis-runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Configure headless graphics
+        run: |
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          sudo apt-get update -qq
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan1
+      - name: Build production engine
+        run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
+      - name: Check native workpieces
+        run: cargo test --locked --release --lib --manifest-path native/Cargo.toml workpieces::tests -- --test-threads=1
+      - name: Test policy and evidence
+        if: hashFiles('cad/advanced/hl/test_*.py') != ''
+        run: python3 -m unittest discover -s cad/advanced/hl -t . -v
+      - name: Replay eleven projects and probe both planners
+        if: hashFiles('cad/advanced/hl/benchmark.py') != ''
+        run: python3 -u -m cad.advanced.hl.benchmark --lib native/target/release/libcnc_engine.so --out reports/hl
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('reports/hl/**') != ''
+        with:
+          name: hl-regression
+          path: reports/hl/
+          retention-days: 14
