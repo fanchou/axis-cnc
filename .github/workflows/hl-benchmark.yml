@@ -9,6 +9,8 @@ on:
       - 'cad/advanced/hl/repairs/**'
       - 'cad/advanced/hl/shadow/**'
       - 'cad/advanced/hl/agent.py'
+      - 'cad/advanced/hl/inverse.py'
+      - 'cad/advanced/hl/tool_search.py'
       - 'cad/advanced/hl/reach.py'
       - 'cad/advanced/hl/proposals.py'
       - 'cad/advanced/hl/repair.py'

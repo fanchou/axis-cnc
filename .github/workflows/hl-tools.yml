@@ -1,0 +1,43 @@
+name: Inverse cutter search on isolated impeller copy
+on:
+  push:
+    branches: [feat/hl-rest-routing]
+    paths:
+      - '.github/workflows/hl-tools.yml'
+      - 'cad/advanced/hl/inverse.py'
+      - 'cad/advanced/hl/tool_search.py'
+      - 'cad/advanced/hl/shadow/*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      RAYON_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      XDG_RUNTIME_DIR: /tmp/axis-runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+          save-if: 'false'
+      - name: Install offline simulation dependencies
+        run: |
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update -qq
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan1 python3-numpy
+      - name: Build production engine
+        run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
+      - name: Rebuild shadow stock, infer tool dimensions and independently verify feedback rounds
+        run: /usr/bin/python3 -u -m cad.advanced.hl.tool_search --lib native/target/release/libcnc_engine.so --out reports/tools
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tools-impeller
+          path: reports/tools/
+          retention-days: 14
