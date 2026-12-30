@@ -36,15 +36,12 @@ jobs:
         run: cargo fmt --manifest-path native/Cargo.toml --check
       - name: Build production engine
         run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
-      - name: Test micro tool geometry, clearance and compliance
-        run: cargo test --locked --release --lib --manifest-path native/Cargo.toml adaptive::micro
-      - name: Check native workpieces
-        run: cargo test --locked --release --lib --manifest-path native/Cargo.toml workpieces::tests -- --test-threads=1
+      - name: Run native library tests including micro stock, guards, workpieces and rest routing
+        run: cargo test --locked --release --lib --manifest-path native/Cargo.toml -- --test-threads=1
       - name: Test policy and evidence
         run: /usr/bin/python3 -m unittest discover -s cad/advanced/hl -t . -v
       - name: Exercise rest_auto and route_plan with native stock
         run: |
-          cargo test --locked --release --lib --manifest-path native/Cargo.toml rest::hl_tests
           python3 -u -m cad.advanced.hl.fixture native/target/release/libcnc_engine.so
       - name: Compare trained and baseline order on an unseen shoulder
         run: python3 -u -m cad.advanced.hl.demo native/target/release/libcnc_engine.so reports/hl/demo
