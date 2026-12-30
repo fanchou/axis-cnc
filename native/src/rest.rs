@@ -861,6 +861,53 @@ fn no_shortage(s: &Value, base: &Value) -> bool {
         && metric(s, "missing_mm3") <= metric(base, "missing_mm3") + 1e-6
 }
 
+/// Return evidence from the parsed program, including positioning moves.
+/// Reuse the same end-of-program checks for routing as for indexed rest.
+pub(crate) fn scope(sim: &Simulation, source: &str, input: &Value) -> Result<Value, String> {
+    let end = prefix(sim, source)?.lines().count() + 1;
+    let from = match input.get("from_line") {
+        Some(n) => n.as_u64().ok_or("补切范围无效")? as usize,
+        None => end,
+    };
+    if from == 0 || from > end {
+        return Err("补切范围无效".into());
+    }
+    let moves = &sim.program.moves;
+    let tail = &moves[moves.partition_point(|m| m.line < from)..];
+    let mut tools = std::collections::BTreeSet::new();
+    let mut fixed = true;
+    for m in tail {
+        fixed &= [m.from, m.to].iter().all(|p| p.a == 0. && p.c == 0.);
+        if (1..=3).contains(&m.kind) && m.from.pos != m.to.pos {
+            tools.insert(sim.setup.tools[m.tool].id);
+        }
+    }
+    let home = moves.last().ok_or("缺少退刀位置")?.to;
+    Ok(json!({"end_line":end, "moves":tail.len(), "tools":tools, "fixed":fixed,
+        "home":[home.pos.x,home.pos.y,home.pos.z,home.a,home.c]}))
+}
+
+/// A policy may only select distinct indices of the existing native list.
+/// Omitting the field preserves the original order and search budget.
+fn restrict_directions(input: &Value, all: &[(f32, f32)]) -> Result<Vec<(f32, f32)>, String> {
+    let Some(raw) = input.get("hl_directions") else {
+        return Ok(all.to_vec());
+    };
+    let ids = raw.as_array().ok_or("补切方向列表无效")?;
+    if ids.is_empty() || ids.len() > all.len() {
+        return Err("补切方向数量无效".into());
+    }
+    let mut result = Vec::new();
+    for id in ids {
+        let i = id.as_u64().ok_or("补切方向索引无效")?;
+        if i >= all.len() as u64 || result.contains(&all[i as usize]) {
+            return Err("补切方向越界或重复".into());
+        }
+        result.push(all[i as usize]);
+    }
+    Ok(result)
+}
+
 /// Greedy stock-driven indexing. Each accepted orientation consumes the
 /// previous candidate's real terminal intervals. No edits on the live job.
 pub(crate) fn automatic(
@@ -933,7 +980,7 @@ pub(crate) fn automatic(
     let mut last = before.clone();
     let mut tool = Value::Null;
     let mut reason = Value::Null;
-    for (angle, turn) in directions {
+    for (angle, turn) in restrict_directions(input, &directions)? {
         let current = staged.as_ref().unwrap_or(first);
         let mut option = input.clone();
         option["angle"] = json!(angle);
@@ -1048,4 +1095,22 @@ pub(crate) fn automatic(
         .append(total.as_object_mut().unwrap());
     answer["code"] = Value::String(nc);
     Ok(answer)
+}
+
+#[cfg(test)]
+mod hl_tests {
+    use super::*;
+
+    #[test]
+    fn policy_can_only_reorder_or_restrict_native_directions() {
+        let all = [(0., 0.), (25., 0.), (25., 90.)];
+        assert_eq!(restrict_directions(&json!({}), &all).unwrap(), all);
+        assert_eq!(
+            restrict_directions(&json!({"hl_directions":[2,0]}), &all).unwrap(),
+            [all[2], all[0]]
+        );
+        for ids in [json!([]), json!([1, 1]), json!([3]), json!([-1]), json!(null)] {
+            assert!(restrict_directions(&json!({"hl_directions":ids}), &all).is_err());
+        }
+    }
 }

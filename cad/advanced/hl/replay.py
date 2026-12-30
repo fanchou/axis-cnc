@@ -65,6 +65,7 @@ def inspect(axis, source, start=None, probes=None):
     result = {k: job[k] for k in ('ended', 'total', 'flip', 'custom', 'segments')}
     result.update(project=digest(source), report=report)
     if start is not None:
+        result['scope'] = axis('rest_scope', from_line=start)
         result['guard'] = axis('sweep_guard', from_line=start, margin_mm=0.002)
     if probes is not None:
         values = axis('normal_probes', points=[r[1:] for r in probes['rows']])

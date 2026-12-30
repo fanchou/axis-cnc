@@ -1670,6 +1670,7 @@ impl Renderer {
                     input,
                 );
             }
+            "rest_scope" => return rest::scope(&self.sim, &self.source, input),
             "rest_auto" => {
                 return rest::automatic(
                     &self.sim,
