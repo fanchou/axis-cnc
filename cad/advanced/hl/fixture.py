@@ -27,7 +27,16 @@ def slot_stl(width, length, shoulder=False):
         for a, b, c in triangles)
 
 
-def fixture(lib, width=20, length=12, shoulder=False):
+def rough_slot(length):
+    # Expose the two walls before evaluating their normals. Leave 0.6 mm
+    # radial stock. The independent checks include this entire parent NC.
+    y = length / 2 + 3
+    return (f'G90 G21 G17 G94 G80\nG0 Z25\nT2 M6\nM3 S10500\nM8\n'
+            f'G0 X-1.4 Y{-y}\nG1 Z-1 F180\nG1 Y{y}\nG1 X1.4\nG1 Y{-y}\n'
+            'G0 Z25\nG0 X0 Y0\nM9\nM5\nM30\n')
+
+
+def fixture(lib, width=20, length=12, shoulder=False, *, rough=False):
     setup = dict(width=width, depth=length, height=6, round=False, bonded=True,
                  jaw=0, pitch=.125, rapid=9000, accel=650, material='aluminum',
                  kc=750, density=2.7, precise_arcs=True,
@@ -36,7 +45,7 @@ def fixture(lib, width=20, length=12, shoulder=False):
     with tempfile.TemporaryDirectory() as tmp, Axis(lib) as axis:
         path = Path(tmp) / 'slot.stl'
         path.write_bytes(slot_stl(width, length, shoulder))
-        job = axis('reference', path=str(path), setup=setup, code='G0 Z26\nG0 Z25\nM30\n')
+        job = axis('reference', path=str(path), setup=setup, code=rough_slot(length) if rough else 'G0 Z26\nG0 Z25\nM30\n')
         source = project(axis, job)
     half = length / 2 + 3
     rest = dict(op='rest_auto', tool=1, mode='fixed', angle=0, c=0,

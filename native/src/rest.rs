@@ -883,8 +883,10 @@ pub(crate) fn scope(sim: &Simulation, source: &str, input: &Value) -> Result<Val
         }
     }
     let home = moves.last().ok_or("缺少退刀位置")?.to;
-    Ok(json!({"end_line":end, "moves":tail.len(), "tools":tools, "fixed":fixed,
-        "home":[home.pos.x,home.pos.y,home.pos.z,home.a,home.c]}))
+    Ok(
+        json!({"end_line":end, "moves":tail.len(), "tools":tools, "fixed":fixed,
+        "home":[home.pos.x,home.pos.y,home.pos.z,home.a,home.c]}),
+    )
 }
 
 /// A policy may only select distinct indices of the existing native list.
@@ -1109,7 +1111,13 @@ mod hl_tests {
             restrict_directions(&json!({"hl_directions":[2,0]}), &all).unwrap(),
             [all[2], all[0]]
         );
-        for ids in [json!([]), json!([1, 1]), json!([3]), json!([-1]), json!(null)] {
+        for ids in [
+            json!([]),
+            json!([1, 1]),
+            json!([3]),
+            json!([-1]),
+            json!(null),
+        ] {
             assert!(restrict_directions(&json!({"hl_directions":ids}), &all).is_err());
         }
     }

@@ -11,7 +11,7 @@ from .replay import digest, encode
 
 def experiment(lib, out):
     def trial(label, width, length, shoulder=False, policy=None):
-        source, recipes = fixture(lib, width, length, shoulder)
+        source, recipes = fixture(lib, width, length, shoulder, rough=True)
         config = dict(project=digest(source), frame='AXIS_FINAL_MM', budget=2, timeout_s=180,
                       split='holdout' if shoulder else 'train', probes=None, recipes=recipes,
                       family='shoulder' if shoulder else 'slot')
