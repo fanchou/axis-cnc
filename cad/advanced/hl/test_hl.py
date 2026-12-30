@@ -33,7 +33,7 @@ def report(src=SRC, high=0):
                            access=dict(top_mm3=high, enclosed_mm3=0)), surface_band=band)
     side = dict(available=True, refined=dict(factor=4, outside=[0, 0]), surface_band=band)
     v = dict(view, qualified=not high, unavailable=[], step=None, routing=None,
-             refine=dict(copy.deepcopy(view), fine=.0625, coarse=.125, peak_load=.2),
+             refine=dict(copy.deepcopy(view), ended=True, total=1, fine=.0625, coarse=.125, peak_load=.2),
              process=dict(ratio=.3), normal=dict(measured=2, high=0, deep=0, unresolved=0),
              bores=dict(omitted=0, deep=0, unresolved=0, high=0),
              lateral=dict(x=side, y=side), adaptive=dict(outside=[0, 0]))
@@ -69,6 +69,13 @@ class EvidenceTests(unittest.TestCase):
                     node = node[k]
                 node[names[-1]] = value
                 self.assertEqual(assess(row, SRC)['verdict'], expected)
+
+    def test_refinement_clock(self):
+        row = report()
+        row['report']['refine'].update(time=1.01, total=1.01)
+        self.assertEqual(assess(row, SRC)['verdict'], 'SIM_QUALIFIED')
+        row['report']['refine']['ended'] = False
+        self.assertEqual(assess(row, SRC)['verdict'], 'INCOMPLETE')
 
     def test_evidence_precedence(self):
         row = report()

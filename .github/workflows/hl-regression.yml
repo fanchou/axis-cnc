@@ -4,7 +4,7 @@ on:
     branches: [feat/hl-rest-routing]
     paths:
       - '.github/workflows/hl-regression.yml'
-      - 'cad/advanced/hl/**'
+      - 'cad/advanced/hl/*.py'
       - 'native/**'
   workflow_dispatch:
 
@@ -33,15 +33,12 @@ jobs:
             sudo apt-get install -y mesa-vulkan-drivers libvulkan1
           fi
       - name: Check native formatting
-        id: fmt
-        continue-on-error: true
         run: cargo fmt --manifest-path native/Cargo.toml --check
       - name: Build production engine
         run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
       - name: Check native workpieces
         run: cargo test --locked --release --lib --manifest-path native/Cargo.toml workpieces::tests -- --test-threads=1
       - name: Test policy and evidence
-        if: hashFiles('cad/advanced/hl/test_*.py') != ''
         run: python3 -m unittest discover -s cad/advanced/hl -t . -v
       - name: Exercise rest_auto and route_plan with native stock
         run: |
@@ -55,6 +52,3 @@ jobs:
           name: hl-experiment
           path: reports/hl/demo/
           retention-days: 14
-      - name: Enforce rustfmt
-        if: steps.fmt.outcome == 'failure'
-        run: exit 1

@@ -21,11 +21,15 @@ def assess(replay, source, *, recipe=None, probes=None, before=None):
         total = replay['total']
         require(number(total, 1e-9, 1e12), 'invalid duration')
         require(0 < f['fine'] < f['coarse'] == source['setup']['pitch'], 'grid mismatch')
+        # A refined grid can produce a different angular subdivision.
+        # Both replays must reach their *own* independently parsed program end.
+        require(f['ended'] is True and number(f['total'], 1e-9, 1e12), 'refined end')
         high = {}
         for name, r in [('base', v), ('fine', f)]:
             if r['alarm'] is not None:
                 blocked.append(name + '_ALARM')
-            if not number(r['time'], 0, 1e12) or abs(total - r['time']) >= .001:
+            expected_time = total if name == 'base' else f['total']
+            if not number(r['time'], 0, 1e12) or abs(expected_time - r['time']) >= .001:
                 unknown.append(name + '_TIME')
             s = r['support']
             if (s['bodies'], s['loose'], s['unsupported']) != (1, 0, 0):

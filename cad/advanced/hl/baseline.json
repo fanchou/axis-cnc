@@ -1,0 +1,364 @@
+{
+  "commit": "bae0dd65d4541321c9db0750560dd69db1aaaf10",
+  "cases": {
+    "step": {
+      "project": "56a7aff353b88150223bfa97bd35e7dab12ded9164b6f651ea629c351c2e52cf",
+      "segments": 8120,
+      "seconds": 206.395,
+      "qualified": true,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        0.0,
+        0.0
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 2.552902
+    },
+    "seat": {
+      "project": "2d24ae5208577573c27271ee741f6109743bf954293806b155b2c12a1d96849d",
+      "segments": 16569,
+      "seconds": 656.6877,
+      "qualified": true,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        1.6e-05,
+        1.6e-05
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 1.719844
+    },
+    "saddle": {
+      "project": "a333ac5f5c63afdb0953e41b0ab0e272be4833689ee44bec8285e75bfa61c4ef",
+      "segments": 8989,
+      "seconds": 3166.9369,
+      "qualified": true,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        0.591217,
+        0.619579
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 3.97355
+    },
+    "bowl": {
+      "project": "80cb6dff11b92f0b583012c9f26fec80e04639577caab563966918c164cd00dd",
+      "segments": 471048,
+      "seconds": 6780.1488,
+      "qualified": true,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        0.034212,
+        0.034427
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 2.348993
+    },
+    "plate": {
+      "project": "d27e8e8d1197d26c7f436cd415419d379c9805b827f6474bd219c170dc05747a",
+      "segments": 41205,
+      "seconds": 803.4521,
+      "qualified": true,
+      "missing": [
+        0.000864,
+        0.000878
+      ],
+      "residual": [
+        0.0,
+        0.0
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 34.257871
+    },
+    "gear": {
+      "project": "b9c7b1f6124635c3b4af49cebacc5ab120964d606c2d71b49257b685c1741f8f",
+      "segments": 293093,
+      "seconds": 67523.1412,
+      "qualified": true,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        45.181441,
+        55.956223
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 47.040003
+    },
+    "barrel": {
+      "project": "8af15bdfd80bd07f1eb7ae29f1819f9d1712e33b3decdb4d5b592508f102adaa",
+      "segments": 703530,
+      "seconds": 70736.3125,
+      "qualified": true,
+      "missing": [
+        0.013004,
+        0.011198
+      ],
+      "residual": [
+        117.537104,
+        143.158955
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 47.040005
+    },
+    "rocker": {
+      "project": "dda69c2b58dd8d511116aaaa34ae54d8069c6df6b8444b88562bc8b1f8374332",
+      "segments": 162083,
+      "seconds": 21272.2855,
+      "qualified": true,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        11.775948,
+        16.059982
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 18.748069
+    },
+    "rose": {
+      "project": "b0353017db49ee05809774f4c21fc0f00e41ded6f512dd4e16b216117f206656",
+      "segments": 476662,
+      "seconds": 25044.4381,
+      "qualified": true,
+      "missing": [
+        0.003653,
+        0.004504
+      ],
+      "residual": [
+        15.776226,
+        15.760716
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sweep": null,
+      "flex_um": 41.427421
+    },
+    "yoke": {
+      "project": "219f1b7fb02c0de22dd38ee7da7489bb5a15748c73339f3e10fc4d97ddfcd7ef",
+      "segments": 329812,
+      "seconds": 55500.0008,
+      "qualified": false,
+      "missing": [
+        0.0,
+        0.0
+      ],
+      "residual": [
+        245.058368,
+        258.740898
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 0,
+        "unresolved": 0
+      },
+      "outside": [
+        [
+          62,
+          0
+        ],
+        [
+          745,
+          0
+        ]
+      ],
+      "sweep": {
+        "blocked": 0,
+        "first": null,
+        "margin_mm": 0.002,
+        "moves": 28231,
+        "passed": true,
+        "rotary": 3368
+      },
+      "flex_um": 47.040042
+    },
+    "impeller": {
+      "project": "7a0117597e740971f2fc47fb45aa5e4f3af81c0aeec8e229bedbf44f59a63864",
+      "segments": 1366727,
+      "seconds": 175912.3199,
+      "qualified": false,
+      "missing": [
+        0.0,
+        1.4e-05
+      ],
+      "residual": [
+        816.996613,
+        843.399165
+      ],
+      "normal": {
+        "deep": 0,
+        "high": 180,
+        "unresolved": 10
+      },
+      "outside": [
+        [
+          8103,
+          0
+        ],
+        [
+          32529,
+          0
+        ]
+      ],
+      "sweep": {
+        "blocked": 336,
+        "first": [
+          679556,
+          9,
+          "刀刃"
+        ],
+        "margin_mm": 0.002,
+        "moves": 240292,
+        "passed": false,
+        "rotary": 138217
+      },
+      "flex_um": 47.040474
+    }
+  }
+}

@@ -7,13 +7,15 @@ import sys
 import time
 import traceback
 
+from .evidence import assess
+from .manifest import validate_probes
 from .replay import digest, encode, file_hash, isolated
 
 HERE = Path(__file__).resolve().parents[1]
 BUNDLED = ('plate', 'gear', 'barrel', 'rocker', 'rose', 'yoke', 'impeller')
 IMPORTED = ('step', 'seat', 'saddle', 'bowl')
 CASES = IMPORTED + BUNDLED
-OPEN = {'yoke', 'impeller'}
+GOLDEN = json.loads(Path(__file__).with_name('baseline.json').read_bytes())
 
 
 def source_for(lib, key):
@@ -23,13 +25,32 @@ def source_for(lib, key):
     return isolated(lib, 'import', 180, **{k: raw[k] for k in ('code', 'geometry', 'setup')})['data']
 
 
-def check(key, source, replay):
+def check(key, source, replay, probes=None):
     v = replay['report']
     f = v['refine']
+    decision = assess(replay, source, probes=probes)
+    gate = decision['verdict']
+    expected = {'impeller': 'BLOCKED', 'yoke': 'REST_REQUIRED'}.get(key, 'SIM_QUALIFIED')
+    prior = GOLDEN['cases'][key]
+    sweep = None if v['routing'] is None else v['routing']['sweep']
+    # A known negative control must remain blocked for the same reasons.
+    # Require an explicit baseline review for any toolpath/fixture change.
+    normal = {k: v['normal'][k] for k in ('high', 'deep', 'unresolved')}
+    outside = [r['surface_band']['outside'] for r in (v, f)]
+    stable = all(abs(r['solid'][name + '_mm3'] - limit) <= .00001
+                 for name in ('residual', 'missing')
+                 for r, limit in zip((v, f), prior[name], strict=True))
     checks = dict(
+        gate=gate == expected,
+        known_block=(key != 'impeller' or set(decision['reasons']) == {'ROUTING', 'normal_UNRESOLVED'}),
+        project=prior['project'] == replay['project'] and prior['segments'] == replay['segments'],
+        timing=abs(prior['seconds'] - replay['total']) < .001,
+        flex=abs(prior['flex_um'] - v['process']['flex_um']) < .001,
+        geometry=stable and normal == prior['normal'] and outside == prior['outside'],
+        probes=probes is None or all(replay['probes'][k] == 0 for k in ('high', 'deep', 'unresolved')),
         binding=replay['project'] == digest(source),
-        complete=replay['ended'] and replay['total'] > 0 and all(
-            abs(r['time'] - replay['total']) < 0.001 for r in (v, f)),
+        complete=replay['ended'] and f['ended'] and replay['total'] > 0 and f['total'] > 0
+        and abs(v['time'] - replay['total']) < .001 and abs(f['time'] - f['total']) < .001,
         evidence=v['unavailable'] == [],
         alarms=all(r['alarm'] is None for r in (v, f)),
         solid=all(r['solid']['available'] and r['solid']['deep'] == 0 for r in (v, f)),
@@ -38,14 +59,14 @@ def check(key, source, replay):
         transfer=replay['flip'] is None or v['transfer']['passed'] is True,
         lateral=all(v['lateral'][k]['available'] and v['lateral'][k]['refined']['factor'] == 4
                     for k in ('x', 'y')),
-        sweep=v['routing'] is None or v['routing']['sweep']['passed'] is True,
+        sweep=sweep == prior['sweep'],
         loads=max(v['process']['ratio'], f['peak_load']) <= 1,
-        qualified=v['qualified'] is (key not in OPEN))
-    return dict(key=key, project=replay['project'], qualified=v['qualified'],
+        qualified=v['qualified'] is prior['qualified'])
+    return dict(key=key, gate=gate, reasons=decision['reasons'],
+                probes=replay.get('probes'), project=replay['project'], qualified=v['qualified'],
                 residual=[round(r['solid']['residual_mm3'], 6) for r in (v, f)],
                 missing=[round(r['solid']['missing_mm3'], 6) for r in (v, f)],
-                outside=[r['surface_band']['outside'] for r in (v, f)],
-                normal={k: v['normal'][k] for k in ('high', 'deep', 'unresolved')},
+                outside=outside, normal=normal, sweep=sweep,
                 segments=replay['segments'], seconds=round(replay['total'], 4),
                 failed=[k for k, valid in checks.items() if not valid])
 
@@ -54,23 +75,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lib', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--step-dir', type=Path,
+                        help='Optional directory of original <key>.step and <key>.json probe pairs')
     parser.add_argument('--cases', choices=CASES, nargs='+', default=CASES)
     args = parser.parse_args()
     out, lib = args.out, args.lib.resolve()
-    out.mkdir(parents=True, exist_ok=True)
+    if len(args.cases) != len(set(args.cases)):
+        parser.error('duplicate case')
+    out.mkdir(parents=True, exist_ok=False)
     engine = file_hash(lib)
-    report = dict(engine=engine, commit=os.environ.get('GITHUB_SHA'), cases=[],
+    report = dict(engine=engine, baseline=GOLDEN['commit'], commit=os.environ.get('GITHUB_SHA'), cases=[],
                   independent_step='not supplied')
     for key in args.cases:
         start = time.monotonic()
         print('REPLAY', key, flush=True)
         try:
             source = source_for(lib, key)
-            result = isolated(lib, 'inspect', 1200, source=source)
+            probes = None
+            if args.step_dir:
+                probes = json.loads((args.step_dir / f'{key}.json').read_bytes())
+                if file_hash(args.step_dir / f'{key}.step') != probes['step']:
+                    raise ValueError('STEP hash mismatch')
+                validate_probes(source, probes, digest(probes))
+            result = isolated(lib, 'inspect', 1200, source=source, probes=probes)
             if result['engine'] != engine:
                 raise ValueError('engine changed')
             (out / f'{key}.json').write_bytes(encode(result))
-            row = check(key, source, result['data'])
+            row = check(key, source, result['data'], probes)
         except Exception as exc:
             traceback.print_exc()
             row = dict(key=key, failed=[str(exc)])
@@ -85,11 +116,14 @@ def main():
         report['suite'] = dict(count=len(suite), faults=len(faults),
                                failed=[x['slug'] for x in suite if not x['ok']])
         print('SUITE', report['suite'], flush=True)
-        ok = bool(faults) and not report['suite']['failed']
+        required = {'rapid-stop', 'jaw', 'shank', 'travel'}
+        ok = required <= {x['slug'] for x in faults} and not report['suite']['failed']
     except Exception:
         traceback.print_exc()
         ok = False
     ok = ok and all(not row['failed'] for row in report['cases'])
+    if args.step_dir:
+        report['independent_step'] = sum((r.get('probes') or {}).get('count', 0) for r in report['cases'])
     report.update(passed=ok, full=tuple(args.cases) == CASES,
                   qualified=sum(r.get('qualified') is True for r in report['cases']))
     (out / 'summary.json').write_bytes(encode(report))
