@@ -85,14 +85,18 @@ impl Trial<'_> {
         for i in 0..path.len() {
             let _ = write!(part, "G1 {}", pose(pt(i)));
             if i == 0 {
-                if self.micro {let _=write!(part," F{}",self.feed);} else {part.push_str(" F650")}
+                if self.micro {
+                    let _ = write!(part, " F{}", self.feed);
+                } else {
+                    part.push_str(" F650")
+                }
             } else if i == 1 {
                 let _ = write!(part, " F{}", self.feed);
             }
             part.push('\n');
         }
-        let exit=if self.micro {self.feed} else {1100};
-let _ = writeln!(part, "G1 {last} F{exit}");
+        let exit = if self.micro { self.feed } else { 1100 };
+        let _ = writeln!(part, "G1 {last} F{exit}");
         // Reparse rounded NC including the link from the previous accepted
         // stroke. Prefix only restores controller state for the local test.
         let nc = format!("{}{}{}M30\n", self.prefix, self.prev, part);
@@ -187,7 +191,9 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
             .setup
             .tools
             .iter()
-            .find(|t| t.id == id && (t.profile == crate::program::Profile::Standard || t.is_micro()))
+            .find(|t| {
+                t.id == id && (t.profile == crate::program::Profile::Standard || t.is_micro())
+            })
             .ok_or("应使用已安装的球刀或平底刀")?;
         let prefix = format!("(HUB REST T{id})\nG90 G21 G17\nT{id} M6\nM3 S10500\nM8\n");
         let mut trial = Trial {
@@ -227,6 +233,9 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
         let mut raw_flex = [0.; 2];
         let mut adjustments = 0;
         let mut minimum = feed as f64;
+        // Reserve most of the setback for the loaded, fine-window guard.
+        // Preview remains provisional until the independent whole-stock audit.
+        let limit = if t.is_micro() { 1.15 } else { 48. };
         if trial.tally.accepted > 0 {
             // Each retiming only decreases feeds and preserves the
             // controller poses. Re-evaluate both grids after the last edit.
@@ -262,12 +271,12 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
                         seconds = check.program.total;
                         segments = check.program.moves.len();
                     }
-                    if flex[k] > 48. {
+                    if flex[k] > limit {
                         if pass > 0 {
                             reject = Some("双网格挠度复核未通过".into());
                             break;
                         }
-                        match crate::feed::preview(&check, &code, &json!({"limit_um":48.})) {
+                        match crate::feed::preview(&check, &code, &json!({"limit_um":limit})) {
                             Ok(p) => {
                                 adjustments += p["changed"].as_u64().unwrap_or_default();
                                 minimum =

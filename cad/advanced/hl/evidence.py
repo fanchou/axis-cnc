@@ -5,6 +5,33 @@ from .replay import digest
 REV = 'rest-audit-1'
 
 
+def micro_evidence(v, blocked):
+    audit = v['micro']
+    guard = audit['sweep']
+    require(audit['complete'] is True and 0 < audit['tiles'] <= 250
+            and 0 < audit['rays'] <= 6400000 and len(audit['step']) == 2
+            and all(number(x, 1e-9, .02500001) for x in audit['step']), 'micro coverage')
+    require(guard['moves'] > 0 and number(audit['peak_um'], 0, 1e12)
+            and number(audit['peak_load'], 0, 1e12) and audit['limit_um'] == 20
+            and number(audit['removed_mm3'], 1e-12, 1e12), 'micro load evidence')
+    require(all(number(audit[key], 0, 1e12) for key in (
+        'missing_mm3', 'prior_missing_mm3', 'residual_mm3', 'prior_residual_mm3')),
+        'micro volume')
+    high, deep = audit['outside']
+    require(all(type(x) is int and x >= 0 for x in [high, deep, *audit['before']])
+            and len(audit['before']) == 2, 'micro counts')
+    if (audit['safe'] is not True or audit['peak_um'] > 20 or audit['peak_load'] > 1
+            or guard['passed'] is not True or guard['blocked'] != 0
+            or not number(guard['margin_mm'], .002 + audit['peak_um']/1000 - 1e-12, 2)
+            or deep or audit['deep'] or high > audit['before'][0]
+            or audit['missing_mm3'] > audit['prior_missing_mm3'] + 1e-9
+            or audit['residual_mm3'] > audit['prior_residual_mm3'] + 1e-9):
+        blocked.append('MICRO_AUDIT')
+    if v['qualified'] and (high or audit['passed'] is not True):
+        blocked.append('MICRO_REMAINS')
+    return high
+
+
 def assess(replay, source, *, recipe=None, probes=None, before=None):
     """Source is always the exact input to an independent whole-project replay."""
     blocked, unknown = [], []
@@ -24,6 +51,8 @@ def assess(replay, source, *, recipe=None, probes=None, before=None):
         # A refined grid can produce a different angular subdivision.
         # Both replays must reach their *own* independently parsed program end.
         require(f['ended'] is True and number(f['total'], 1e-9, 1e12), 'refined end')
+        micro = any(t.get('profile') == 'micro_ball' for t in source['setup']['tools'])
+        local_high = micro_evidence(v, blocked) if micro else 0
         high = {}
         for name, r in [('base', v), ('fine', f)]:
             if r['alarm'] is not None:
@@ -109,9 +138,9 @@ def assess(replay, source, *, recipe=None, probes=None, before=None):
             if any(n > before['high'][k] for k, n in high.items()):
                 blocked.append('WORSE_OUTSIDE')
         # Unknown failure modes may not be classified by a volume delta.
-        if v['qualified'] and not any(high.values()):
+        if v['qualified'] and not local_high and not any(high.values()):
             verdict = 'SIM_QUALIFIED'
-        elif not any(high.values()):
+        elif not local_high and not any(high.values()):
             unknown.append('UNEXPLAINED_FAILURE')
         elif before is None:
             verdict = 'REST_REQUIRED'

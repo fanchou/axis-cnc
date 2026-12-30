@@ -37,9 +37,9 @@ fn flipped(v: Vec3) -> Vec3 {
 /// All executed cutter envelopes in the final datum, including both endpoint
 /// poses of rotary moves. Shared by local probes and the two side replays.
 pub(crate) fn executed_cuts(sim: &Simulation) -> Vec<Sweep> {
-    executed_range(sim,0)
+    executed_range(sim, 0)
 }
-pub(crate) fn executed_range(sim:&Simulation, first:usize)->Vec<Sweep> {
+pub(crate) fn executed_range(sim: &Simulation, first: usize) -> Vec<Sweep> {
     let flip = sim.program.flip;
     let height = sim.setup.height;
     let tools = &sim.setup.tools;
@@ -51,7 +51,7 @@ pub(crate) fn executed_range(sim:&Simulation, first:usize)->Vec<Sweep> {
                 return acc;
             }
             let tool = &tools[m.tool];
-            let is_flipped = flip.is_some_and(|f| first+index < f);
+            let is_flipped = flip.is_some_and(|f| first + index < f);
             let mut add = |a, b| {
                 let mut s = Sweep::cutter(a, b, tool);
                 if is_flipped {

@@ -33,7 +33,7 @@ struct Region {
 struct Measure {
     rays: usize,
     before: Option<Box<Measure>>,
-    removed: Vec<(usize,f64)>,
+    removed: Vec<(usize, f64)>,
     high: usize,
     deep: usize,
     out_high: usize,
@@ -108,10 +108,16 @@ pub(crate) fn report_with_cuts(
     stl: Option<&[u8]>,
     cuts: &[crate::sweep::Sweep],
 ) -> Result<Value, String> {
-    replay::<4>(sim,target,stl,cuts,None)
+    replay::<4>(sim, target, stl, cuts, None)
 }
 
-fn replay<const FACTOR:usize>(sim:&Simulation,target:&Target,stl:Option<&[u8]>,cuts:&[crate::sweep::Sweep], first:Option<usize>) -> Result<Value,String>{
+fn replay<const FACTOR: usize>(
+    sim: &Simulation,
+    target: &Target,
+    stl: Option<&[u8]>,
+    cuts: &[crate::sweep::Sweep],
+    first: Option<usize>,
+) -> Result<Value, String> {
     if sim.blocked.is_some() || sim.next != sim.program.moves.len() {
         return Err("需完成全程校验".into());
     }
@@ -133,78 +139,78 @@ fn replay<const FACTOR:usize>(sim:&Simulation,target:&Target,stl:Option<&[u8]>,c
     let (nx, ny) = (stock.cols.div_ceil(BLOCK), stock.rows.div_ceil(BLOCK));
     let mut regions: Vec<_> = (0..nx * ny).map(|_| Region::default()).collect();
     let tol = &setup.tolerance;
-    let (order,hot) = if let Some(start)=first {
-       let order=micro::tiles(sim,start,&mut regions,nx,ny,FACTOR)?;
-       let hot=order.len();
-       (order,hot)
+    let (order, hot) = if let Some(start) = first {
+        let order = micro::tiles(sim, start, &mut regions, nx, ny, FACTOR)?;
+        let hot = order.len();
+        (order, hot)
     } else {
-    // Score both the acceptance errors and changes in layer count / height.
-    // This also selects vertical walls even when coarse columns happen to pass.
-    let coarse = rays(stock, &target.facets)?;
-    let cell_area = stock.exact_step.x * stock.exact_step.y;
-    for (i, ray) in coarse.iter().enumerate() {
-        let (x, y) = (i % stock.cols, i / stock.cols);
-        let k = y / BLOCK * nx + x / BLOCK;
-        let actual = stock.cell(x, y);
-        let planned = design(ray);
-        let a = solid::difference(actual, &planned).0;
-        let b = solid::difference(&planned, actual).0;
-        let r = &mut regions[k];
-        r.coarse += a * cell_area;
-        r.missing += b * cell_area;
-        if b > tol.over_mm as f64 {
-            r.score += 4096;
-        }
-        if a > tol.left_mm as f64 {
-            r.score += 8;
-        }
-        if actual.len() > 1 || planned.len() > 1 {
-            r.score += 2;
-        }
-        for (u, v) in [(x.wrapping_sub(1), y), (x, y.wrapping_sub(1))] {
-            if u >= stock.cols || v >= stock.rows {
-                continue;
+        // Score both the acceptance errors and changes in layer count / height.
+        // This also selects vertical walls even when coarse columns happen to pass.
+        let coarse = rays(stock, &target.facets)?;
+        let cell_area = stock.exact_step.x * stock.exact_step.y;
+        for (i, ray) in coarse.iter().enumerate() {
+            let (x, y) = (i % stock.cols, i / stock.cols);
+            let k = y / BLOCK * nx + x / BLOCK;
+            let actual = stock.cell(x, y);
+            let planned = design(ray);
+            let a = solid::difference(actual, &planned).0;
+            let b = solid::difference(&planned, actual).0;
+            let r = &mut regions[k];
+            r.coarse += a * cell_area;
+            r.missing += b * cell_area;
+            if b > tol.over_mm as f64 {
+                r.score += 4096;
             }
-            let neighbour = stock.cell(u, v);
-            let other = &coarse[v * stock.cols + u];
-            if neighbour.len() != actual.len()
-                || ray.len() != other.len()
-                || neighbour
-                    .iter()
-                    .zip(actual)
-                    .any(|(p, q)| (p.lo - q.lo).abs().max((p.hi - q.hi).abs()) > setup.pitch * 0.5)
-                || ray
-                    .iter()
-                    .zip(other)
-                    .any(|(p, q)| (p - q).abs() > setup.pitch * 0.5)
-            {
-                regions[k].score += 3;
-                let n = v / BLOCK * nx + u / BLOCK;
-                if n != k {
-                    regions[n].score += 3;
+            if a > tol.left_mm as f64 {
+                r.score += 8;
+            }
+            if actual.len() > 1 || planned.len() > 1 {
+                r.score += 2;
+            }
+            for (u, v) in [(x.wrapping_sub(1), y), (x, y.wrapping_sub(1))] {
+                if u >= stock.cols || v >= stock.rows {
+                    continue;
+                }
+                let neighbour = stock.cell(u, v);
+                let other = &coarse[v * stock.cols + u];
+                if neighbour.len() != actual.len()
+                    || ray.len() != other.len()
+                    || neighbour.iter().zip(actual).any(|(p, q)| {
+                        (p.lo - q.lo).abs().max((p.hi - q.hi).abs()) > setup.pitch * 0.5
+                    })
+                    || ray
+                        .iter()
+                        .zip(other)
+                        .any(|(p, q)| (p - q).abs() > setup.pitch * 0.5)
+                {
+                    regions[k].score += 3;
+                    let n = v / BLOCK * nx + u / BLOCK;
+                    if n != k {
+                        regions[n].score += 3;
+                    }
                 }
             }
         }
-    }
-    drop(coarse);
-    let mut order: Vec<_> = (0..regions.len()).collect();
-    order.sort_by_key(|&k| {
-        (
-            std::cmp::Reverse(regions[k].score),
-            k.wrapping_mul(2654435761) % (nx * ny + 1),
-        )
-    });
-    let hot = regions.iter().filter(|r| r.score > 0).count();
-    let cap = MAX_RAYS / (BLOCK * FACTOR).pow(2);
-    // A few quiet windows, spread across the workpiece, act as controls.
-    if hot > cap * 9 / 10 && hot < order.len() {
-        let mut quiet = order.split_off(hot);
-        quiet.truncate(cap / 10);
-        order.truncate(cap - quiet.len());
-        order.extend(quiet);
-    }
-    order.truncate(cap);
-    (order,hot) };
+        drop(coarse);
+        let mut order: Vec<_> = (0..regions.len()).collect();
+        order.sort_by_key(|&k| {
+            (
+                std::cmp::Reverse(regions[k].score),
+                k.wrapping_mul(2654435761) % (nx * ny + 1),
+            )
+        });
+        let hot = regions.iter().filter(|r| r.score > 0).count();
+        let cap = MAX_RAYS / (BLOCK * FACTOR).pow(2);
+        // A few quiet windows, spread across the workpiece, act as controls.
+        if hot > cap * 9 / 10 && hot < order.len() {
+            let mut quiet = order.split_off(hot);
+            quiet.truncate(cap / 10);
+            order.truncate(cap - quiet.len());
+            order.extend(quiet);
+        }
+        order.truncate(cap);
+        (order, hot)
+    };
     let mut selected = vec![false; nx * ny];
     for &k in &order {
         selected[k] = true;
@@ -307,12 +313,12 @@ fn replay<const FACTOR:usize>(sim:&Simulation,target:&Target,stl:Option<&[u8]>,c
             );
             let faces: Vec<_> = r.faces.iter().map(|&i| target.facets[i as usize]).collect();
             let mut local = Measure::default();
-            let design_rays=rays(&grid,&faces)?;
-            if let Some(start)=first {
-                let mut before=Measure::default();
-                before.add(&grid,&design_rays,&faces,tol);
-                local.before=Some(Box::new(before));
-                micro::apply(sim,start,r,&mut grid,&mut local)?;
+            let design_rays = rays(&grid, &faces)?;
+            if let Some(start) = first {
+                let mut before = Measure::default();
+                before.add(&grid, &design_rays, &faces, tol);
+                local.before = Some(Box::new(before));
+                micro::apply(sim, start, r, &mut grid, &mut local)?;
             }
             local.add(&grid, &design_rays, &faces, tol);
             Ok(local)
@@ -340,8 +346,8 @@ fn replay<const FACTOR:usize>(sim:&Simulation,target:&Target,stl:Option<&[u8]>,c
             m.peak_over = v.peak_over;
         }
     }
-    if let Some(start)=first {
-        return micro::finish(sim,target,start,&windows,&m,pitch);
+    if let Some(start) = first {
+        return micro::finish(sim, target, start, &windows, &m, pitch);
     }
     let total = regions.iter().map(|r| r.coarse).sum::<f64>();
     let missing = regions.iter().map(|r| r.missing).sum::<f64>();

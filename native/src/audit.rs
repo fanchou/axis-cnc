@@ -30,19 +30,19 @@ pub(crate) fn static_flex(tool: &crate::program::Tool, nm: f64) -> (f64, f64) {
         // Exact variable-section compliance. Integrate z²/r(z)^4:
         // sphere: 1/(2R-z)² (finite even at z=0); tangent cone with
         // r=a+bz: primitive (z/r)^3/(3a); then a solid cylindrical shank.
-        let r = d/2.;
+        let r = d / 2.;
         let angle = (tool.taper as f64).to_radians();
-        let zt = r*(1.-angle.sin());
-        let rt = r*angle.cos();
-        let b=angle.tan();
-        let a=rt-b*zt;
-        let f=tool.flute as f64;
-        let l=tool.length as f64;
-        let sphere=1./(2.*r-zt)-1./(2.*r);
-        let cone=((f/(a+b*f)).powi(3)-(zt/rt).powi(3))/(3.*a);
-        let solid=(l.powi(3)-f.powi(3))/(3.*(tool.shank as f64/2.).powi(4));
-        let integral=4./std::f64::consts::PI*((sphere+cone)/0.8_f64.powi(4)+solid);
-        return (ft, 1000.*ft*integral/600_000.);
+        let zt = r * (1. - angle.sin());
+        let rt = r * angle.cos();
+        let b = angle.tan();
+        let a = rt - b * zt;
+        let f = tool.flute as f64;
+        let l = tool.length as f64;
+        let sphere = 1. / (2. * r - zt) - 1. / (2. * r);
+        let cone = ((f / (a + b * f)).powi(3) - (zt / rt).powi(3)) / (3. * a);
+        let solid = (l.powi(3) - f.powi(3)) / (3. * (tool.shank as f64 / 2.).powi(4));
+        let integral = 4. / std::f64::consts::PI * ((sphere + cone) / 0.8_f64.powi(4) + solid);
+        return (ft, 1000. * ft * integral / 600_000.);
     }
     if tool.shank <= tool.diameter && tool.taper <= 0. {
         let inertia = std::f64::consts::PI * d.powi(4) / 64.;
@@ -664,7 +664,7 @@ pub(crate) fn complete(
         record("adaptive", adap_res);
         record("refine", ref_res);
         if sim.setup.tools.iter().any(|t| t.is_micro()) {
-          record("micro", crate::adaptive::micro(sim,t,stl,&cuts));
+            record("micro", crate::adaptive::micro(sim, t, stl, &cuts));
         }
         out["surface_band"] = sb_val;
     } else {
@@ -683,7 +683,7 @@ pub(crate) fn complete(
             && (p["within"] == p["points"] || band_ok(b))
     };
     let pass = errors.is_empty()
- && (!sim.setup.tools.iter().any(|t| t.is_micro()) || out["micro"]["passed"]==true)
+        && (!sim.setup.tools.iter().any(|t| t.is_micro()) || out["micro"]["passed"] == true)
         && (out["routing"].is_null() || out["routing"]["sweep"]["passed"] == true)
         && sim.program.ended
         && stable(&out["support"])

@@ -180,8 +180,10 @@ impl Stock {
             (max.y as usize).min(self.rows),
         )
     }
-    fn hits(&self,s:&Sweep,tolerance:f32)->bool{self.stock_hits(s,tolerance,true)}
-    pub(crate) fn stock_hits(&self,s:&Sweep,tolerance:f32,centered:bool)->bool{
+    fn hits(&self, s: &Sweep, tolerance: f32) -> bool {
+        self.stock_hits(s, tolerance, true)
+    }
+    pub(crate) fn stock_hits(&self, s: &Sweep, tolerance: f32, centered: bool) -> bool {
         if s.min.z >= 0. || s.len == 0. && !s.ball {
             return false;
         }
@@ -1153,25 +1155,25 @@ impl Stock {
     }
 
     /// A rejected sweep never modifies the stock, including a rejected rapid or holder hit.
-    pub(crate) fn travel_guard(s:&Setup,m:&Motion,to:Point,edge:&Sweep)->Sweep {
-            let along = edge.delta.dot(edge.axis);
-            let axial = (edge.delta - edge.axis * along).length_squared() < 1e-9
-                && (m.from.axis() - to.axis()).length_squared() < 1e-10;
-            let mut guard = *edge;
-            if !axial {
-                let extra = 0.71 * s.pitch + (edge.len + edge.r) * axis_wrap(m.from, to);
-                guard.r += extra;
-                // Inflate the radial footprint, retaining the actual nose height.
-                if let Some(n) = guard.nose.as_mut() {
-                    n.flat += extra as f64;
-                }
-                if guard.ball {
-                    guard.start += guard.axis * extra;
-                }
-                guard.min -= glam::Vec3::splat(extra);
-                guard.max += glam::Vec3::splat(extra * 2.);
+    pub(crate) fn travel_guard(s: &Setup, m: &Motion, to: Point, edge: &Sweep) -> Sweep {
+        let along = edge.delta.dot(edge.axis);
+        let axial = (edge.delta - edge.axis * along).length_squared() < 1e-9
+            && (m.from.axis() - to.axis()).length_squared() < 1e-10;
+        let mut guard = *edge;
+        if !axial {
+            let extra = 0.71 * s.pitch + (edge.len + edge.r) * axis_wrap(m.from, to);
+            guard.r += extra;
+            // Inflate the radial footprint, retaining the actual nose height.
+            if let Some(n) = guard.nose.as_mut() {
+                n.flat += extra as f64;
             }
-guard
+            if guard.ball {
+                guard.start += guard.axis * extra;
+            }
+            guard.min -= glam::Vec3::splat(extra);
+            guard.max += glam::Vec3::splat(extra * 2.);
+        }
+        guard
     }
     pub fn execute(&mut self, s: &Setup, m: &Motion, to: Point) -> Result<(), String> {
         self.execute_feed(s, m, to, &[])
@@ -1196,7 +1198,7 @@ guard
         }
         let edge = &parts[0].0;
         if m.kind == 0 || m.rpm <= 0. || m.kind > 3 {
-            let guard = Self::travel_guard(s,m,to,edge);
+            let guard = Self::travel_guard(s, m, to, edge);
             if self.hits(&guard, 0.00001) {
                 return Err(match m.kind {
                     0 => "快移 G0 撞入余料",

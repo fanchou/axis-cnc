@@ -26,7 +26,14 @@ def assembly(setup, recipe):
     tools = [t for t in setup['tools'] if t['id'] == tid]
     require(type(tid) is int and len(tools) == 1, 'tool not registered')
     t = tools[0]
-    require(t['profile'] == 'standard' and number(t['taper'], 0, 30), 'unsupported tool profile')
+    if t['profile'] == 'micro_ball':
+        require(op == 'route_plan' and t['ball'] is True and t['teeth'] == 2
+                and number(t['diameter'], .18, .18000001) and t['taper'] == 1
+                and (t['flute'], t['length'], t['shank'], t['holder']) == (36, 41, 5, 18)
+                and t['tip'] == t['corner'] == t['angle'] == 0 and setup['pitch'] <= .25,
+                'unsupported micro assembly')
+    else:
+        require(t['profile'] == 'standard' and number(t['taper'], 0, 30), 'unsupported tool profile')
     if op == 'rest_auto':
         require(mode != 'simultaneous' and t['ball'] and t['taper'] == 0, 'indexed ball tool required')
         matches = [x for x in setup['tools'] if x['ball'] and
