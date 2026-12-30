@@ -291,8 +291,13 @@ fn bodies(t: &Tool) -> smallvec::SmallVec<[(Body, &'static str); 8]> {
             out.push((Body::frustum(0., f, r, r_flute), "刀刃"));
         }
         if l > f {
+            if t.is_micro() {
+             // The 5 mm shank starts at the flute shoulder, not at gauge length.
+             out.push((Body::cylinder(f,l,shank_r),"刀杆"));
+            } else {
             let r_top = t.radius_at(t.length) as f64;
             out.push((Body::frustum(f, l, r_flute, r_top.max(shank_r)), "刀杆"));
+}
         }
     } else {
         out.push((
@@ -330,25 +335,26 @@ fn bodies(t: &Tool) -> smallvec::SmallVec<[(Body, &'static str); 8]> {
     ));
     out
 }
+pub(crate) fn min_gap(t:&Tool, gap:f64)->f64 { if t.is_micro(){gap.max(0.002)}else{gap} }
 pub(crate) fn pose_clear(idx: &BallIndex, p: [f64; 5], t: &Tool, gap: f64) -> bool {
     let pose = Pose::from(p);
     bodies(t)
         .into_iter()
-        .all(|(body, _)| guard(idx, pose, pose, body, gap))
+        .all(|(body, _)| guard(idx, pose, pose, body, min_gap(t,gap)))
 }
 pub(crate) fn segment_clear(idx: &BallIndex, a: [f64; 5], b: [f64; 5], t: &Tool, gap: f64) -> bool {
     let pa = Pose::from(a);
     let pb = Pose::from(b);
     bodies(t)
         .into_iter()
-        .all(|(body, _)| guard(idx, pa, pb, body, gap))
+        .all(|(body, _)| guard(idx, pa, pb, body, min_gap(t,gap)))
 }
 pub(crate) fn collision(idx: &BallIndex, m: &Motion, t: &Tool, gap: f64) -> Option<&'static str> {
     let a = Pose::from(m.from);
     let b = Pose::from(m.to);
     bodies(t)
         .into_iter()
-        .find_map(|(body, name)| (!guard(idx, a, b, body, gap)).then_some(name))
+        .find_map(|(body, name)| (!guard(idx, a, b, body, min_gap(t,gap))).then_some(name))
 }
 pub(crate) fn audit(
     sim: &crate::sim::Simulation,
@@ -366,6 +372,7 @@ pub(crate) fn audit(
         return Err("请选取翻面后的有效行号".into());
     }
     let tail = &moves[first..];
+let gap=tail.iter().fold(gap, |g,m| min_gap(&sim.setup.tools[m.tool],g));
     // A cut already inside a shell cannot be certified by boundary checks.
     if tail[0].from.pos.z < 3. || tail[0].from.a != 0. {
         return Err("须从 A0 安全退刀位置开始检查".into());

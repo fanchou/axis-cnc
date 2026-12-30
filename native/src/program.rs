@@ -11,6 +11,8 @@ pub enum Profile {
     Drill,
     V,
     Bull,
+    #[serde(rename = "micro_ball")]
+    MicroBall,
 }
 
 /// Radial section measured from the programmed tip. Supports conical/V tips,
@@ -96,6 +98,8 @@ pub struct Tool {
     pub teeth: u32,
 }
 impl Tool {
+    pub(crate) fn is_micro(&self) -> bool { self.profile == Profile::MicroBall }
+
     pub fn max_shank(&self) -> f32 {
         self.shank.max(self.diameter)
     }
@@ -187,6 +191,12 @@ impl Tool {
     }
     fn validate_profile(&self) -> Result<(), String> {
         let valid = match self.profile {
+            // Opt in to a single modelled assembly. Keep the ordinary
+            // diameter/pitch rule intact even for a tapered standard ball.
+            Profile::MicroBall => self.ball && self.diameter == 0.18 && self.taper == 1.
+                && self.flute == 36. && self.length == 41. && self.shank == 5.
+                && self.holder == 18. && self.teeth == 2 && self.tip == 0.
+                && self.angle == 0. && self.corner == 0.,
             Profile::Standard => self.tip == 0. && self.angle == 0. && self.corner == 0.,
             Profile::Bull => {
                 !self.ball
@@ -413,7 +423,7 @@ impl Setup {
             if !(1..=9999).contains(&t.id)
                 || self.tools[..i].iter().any(|q| q.id == t.id)
                 || !(1..=16).contains(&t.teeth)
-                || !(min_d..=25.).contains(&t.diameter)
+                || if t.is_micro() { self.pitch > 0.25 } else { !(min_d..=25.).contains(&t.diameter) }
                 || !(t.diameter * 0.5..=t.length).contains(&t.flute)
                 || !(4.0..=110.).contains(&t.length)
                 || !(t.diameter.max(12.)..=50.).contains(&t.holder)
@@ -1315,12 +1325,14 @@ impl Parser<'_> {
             return Ok(());
         }
         let tool = &self.setup.tools[self.tool];
-        if tool.profile != Profile::Standard && (from.a != 0. || end.a != 0.) {
+        if tool.profile != Profile::Standard && !tool.is_micro() && (from.a != 0. || end.a != 0.) {
             return Err("钻头、V 刀及圆鼻刀目前要求 A 轴为零".into());
         }
         let tilt = (end.a - from.a).abs()
             + (end.c - from.c).abs() * from.a.abs().max(end.a.abs()).to_radians().sin().abs();
-        let angular_step = (self.setup.pitch / tool.length)
+        // Keep tip/axis interpolation independent of the parent stock pitch.
+        let angular_pitch = if tool.is_micro() && kind != 0 && from.pos.z.min(end.pos.z) < 0. {0.025} else {self.setup.pitch};
+        let angular_step = (angular_pitch / tool.length)
             .to_degrees()
             .clamp(0.035, 0.3);
         let n = (dist / tool.diameter.max(4.))

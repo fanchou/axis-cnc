@@ -41,6 +41,7 @@ struct Trial<'a> {
     prefix: String,
     prev: String,
     code: String,
+    micro: bool,
     feed: u32,
     threshold: f64,
 }
@@ -84,13 +85,14 @@ impl Trial<'_> {
         for i in 0..path.len() {
             let _ = write!(part, "G1 {}", pose(pt(i)));
             if i == 0 {
-                part.push_str(" F650")
+                if self.micro {let _=write!(part," F{}",self.feed);} else {part.push_str(" F650")}
             } else if i == 1 {
                 let _ = write!(part, " F{}", self.feed);
             }
             part.push('\n');
         }
-        let _ = writeln!(part, "G1 {last} F1100");
+        let exit=if self.micro {self.feed} else {1100};
+let _ = writeln!(part, "G1 {last} F{exit}");
         // Reparse rounded NC including the link from the previous accepted
         // stroke. Prefix only restores controller state for the local test.
         let nc = format!("{}{}{}M30\n", self.prefix, self.prev, part);
@@ -185,13 +187,14 @@ pub(crate) fn plan(sim: &Simulation, target: &Target, input: &Value) -> Result<V
             .setup
             .tools
             .iter()
-            .find(|t| t.id == id && t.profile == crate::program::Profile::Standard)
+            .find(|t| t.id == id && (t.profile == crate::program::Profile::Standard || t.is_micro()))
             .ok_or("应使用已安装的球刀或平底刀")?;
         let prefix = format!("(HUB REST T{id})\nG90 G21 G17\nT{id} M6\nM3 S10500\nM8\n");
         let mut trial = Trial {
             idx: &idx,
             setups: &setups,
             stock: seed.clone(),
+            micro: t.is_micro(),
             feed: feed as u32,
             threshold,
             code: format!("{prefix}{HOME}"),

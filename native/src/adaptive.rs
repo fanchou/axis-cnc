@@ -14,13 +14,15 @@ use rayon::prelude::*;
 use serde_json::{json, Value};
 
 const BLOCK: usize = 16;
-const FACTOR: usize = 4;
+mod micro;
+pub(crate) use micro::micro;
 const MAX_RAYS: usize = 1_600_000;
 type Face = [Vec3; 3];
 
 #[derive(Default)]
 struct Region {
     score: usize,
+    moves: Vec<usize>,
     cuts: Vec<u32>,
     faces: Vec<u32>,
     coarse: f64,
@@ -30,6 +32,8 @@ struct Region {
 #[derive(Default)]
 struct Measure {
     rays: usize,
+    before: Option<Box<Measure>>,
+    removed: Vec<(usize,f64)>,
     high: usize,
     deep: usize,
     out_high: usize,
@@ -104,6 +108,10 @@ pub(crate) fn report_with_cuts(
     stl: Option<&[u8]>,
     cuts: &[crate::sweep::Sweep],
 ) -> Result<Value, String> {
+    replay::<4>(sim,target,stl,cuts,None)
+}
+
+fn replay<const FACTOR:usize>(sim:&Simulation,target:&Target,stl:Option<&[u8]>,cuts:&[crate::sweep::Sweep], first:Option<usize>) -> Result<Value,String>{
     if sim.blocked.is_some() || sim.next != sim.program.moves.len() {
         return Err("需完成全程校验".into());
     }
@@ -125,6 +133,11 @@ pub(crate) fn report_with_cuts(
     let (nx, ny) = (stock.cols.div_ceil(BLOCK), stock.rows.div_ceil(BLOCK));
     let mut regions: Vec<_> = (0..nx * ny).map(|_| Region::default()).collect();
     let tol = &setup.tolerance;
+    let (order,hot) = if let Some(start)=first {
+       let order=micro::tiles(sim,start,&mut regions,nx,ny,FACTOR)?;
+       let hot=order.len();
+       (order,hot)
+    } else {
     // Score both the acceptance errors and changes in layer count / height.
     // This also selects vertical walls even when coarse columns happen to pass.
     let coarse = rays(stock, &target.facets)?;
@@ -191,6 +204,7 @@ pub(crate) fn report_with_cuts(
         order.extend(quiet);
     }
     order.truncate(cap);
+    (order,hot) };
     let mut selected = vec![false; nx * ny];
     for &k in &order {
         selected[k] = true;
@@ -293,7 +307,14 @@ pub(crate) fn report_with_cuts(
             );
             let faces: Vec<_> = r.faces.iter().map(|&i| target.facets[i as usize]).collect();
             let mut local = Measure::default();
-            local.add(&grid, &rays(&grid, &faces)?, &faces, tol);
+            let design_rays=rays(&grid,&faces)?;
+            if let Some(start)=first {
+                let mut before=Measure::default();
+                before.add(&grid,&design_rays,&faces,tol);
+                local.before=Some(Box::new(before));
+                micro::apply(sim,start,r,&mut grid,&mut local)?;
+            }
+            local.add(&grid, &design_rays, &faces, tol);
             Ok(local)
         })
         .collect::<Result<_, _>>()?;
@@ -318,6 +339,9 @@ pub(crate) fn report_with_cuts(
         if v.peak_over.0 > m.peak_over.0 {
             m.peak_over = v.peak_over;
         }
+    }
+    if let Some(start)=first {
+        return micro::finish(sim,target,start,&windows,&m,pitch);
     }
     let total = regions.iter().map(|r| r.coarse).sum::<f64>();
     let missing = regions.iter().map(|r| r.missing).sum::<f64>();

@@ -36,6 +36,8 @@ jobs:
         run: cargo fmt --manifest-path native/Cargo.toml --check
       - name: Build production engine
         run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
+      - name: Test micro tool geometry, clearance and compliance
+        run: cargo test --locked --release --lib --manifest-path native/Cargo.toml adaptive::micro
       - name: Check native workpieces
         run: cargo test --locked --release --lib --manifest-path native/Cargo.toml workpieces::tests -- --test-threads=1
       - name: Test policy and evidence
