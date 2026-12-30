@@ -37,6 +37,7 @@ struct Measure {
     left: f64,
     over: f64,
     peak_left: (f64, Vec3),
+    examples: Vec<[f32; 3]>,
     peak_over: (f64, Vec3),
 }
 fn design(ray: &cam::Ray) -> Column {
@@ -71,6 +72,9 @@ impl Measure {
                 let idx = local_idx.get_or_insert_with(|| crate::ball_cam::BallIndex::build(faces));
                 let out =
                     solid::outside_band(idx, grid.center(x, y).as_dvec2(), stock, &shape, limits);
+                if out[0] && self.examples.len() < 256 {
+                    self.examples.push(grid.center(x, y).extend(z).to_array());
+                }
                 self.out_high += usize::from(out[0]);
                 self.out_deep += usize::from(out[1]);
             }
@@ -302,6 +306,8 @@ pub(crate) fn report_with_cuts(
         m.rays += v.rays;
         m.high += v.high;
         m.deep += v.deep;
+        let remaining = 256 - m.examples.len();
+        m.examples.extend(v.examples.iter().take(remaining));
         m.out_high += v.out_high;
         m.out_deep += v.out_deep;
         m.left += v.left;
@@ -318,7 +324,7 @@ pub(crate) fn report_with_cuts(
     let at = |(d, p): (f64, Vec3)| (d > 0.).then_some(p.to_array());
     Ok(
         json!({"rays":m.rays,"step":pitch.to_array(),"factor":FACTOR,
-        "tiles":order.len(),"all_tiles":nx*ny,"hot":hot,
+        "excess_examples":m.examples,"tiles":order.len(),"all_tiles":nx*ny,"hot":hot,
         "hot_checked":order.iter().filter(|&&k|regions[k].score>0).count(),
         "area_pct":100.*m.rays as f64/(stock.cols*stock.rows*FACTOR*FACTOR) as f64,
         "high":m.high,"deep":m.deep,"passed":m.high==0 && m.deep==0,

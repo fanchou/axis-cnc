@@ -19,7 +19,7 @@ jobs:
         with:
           workspaces: native
       - run: cargo build --locked --release --lib --manifest-path native/Cargo.toml
-      - run: strip --strip-debug native/target/release/libcnc_engine.so
+      - run: strip --strip-unneeded native/target/release/libcnc_engine.so
       - uses: actions/upload-artifact@v4
         with:
           name: axis-sim

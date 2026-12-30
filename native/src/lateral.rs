@@ -277,6 +277,20 @@ fn inspect(
         (result["passed"] == true || band["passed"] == true)
             && result["refined"]["band_passed"] == true
     );
+    // Diagnostics only. Keep the verdict from band_review_with_index.
+    if band["outside"][0].as_u64().unwrap_or(0) > 0 {
+        if let Ok(gaps) = solid::rest_regions(&design, &grid, &s.tolerance) {
+            let mut examples = vec![];
+            if let Some(spans) = gaps["spans"].as_array() {
+                for entry in spans.iter().take(256) {
+                    if let Ok([u, v, lo, hi]) = serde_json::from_value::<[f32; 4]>(entry.clone()) {
+                        examples.push(frame.world(vec3(u, v, (lo + hi) * 0.5)).to_array());
+                    }
+                }
+            }
+            result["excess_examples"] = json!(examples);
+        }
+    }
     result["surface_band"] = band;
     for key in ["left_at", "over_at"] {
         if let Ok(p) = serde_json::from_value::<[f32; 3]>(result[key].clone()) {
