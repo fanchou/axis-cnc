@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from .benchmark import CASES, GOLDEN
 from .candidates import catalog, plan
 from .evidence import assess, REV
 from .experiment import run, load_run, feedback
@@ -204,8 +205,8 @@ class LoopTests(unittest.TestCase):
     def training(mesh):
         return dict(snapshot=mesh, audit=REV, engine='v1', split='train', family='slot',
                     policy='enumerate', mesh=mesh, complete=True, trials=[
-                        dict(parent=mesh, features=['a'], verdict='REJECTED'),
-                        dict(parent=mesh, features=['b'], verdict='SIM_QUALIFIED')])
+                        dict(candidate='a', parent=mesh, features=['a'], verdict='REJECTED'),
+                        dict(candidate='b', parent=mesh, features=['b'], verdict='SIM_QUALIFIED')])
 
     def test_policy(self):
         a, b = self.training('1'), self.training('2')
@@ -218,6 +219,8 @@ class LoopTests(unittest.TestCase):
         for family, mesh in [('step', '1'), ('slot', 'new')]:
             with self.assertRaises(ValueError):
                 rank(choices, policy, 'v1', family, mesh)
+        self.assertEqual(rank(choices, policy, 'v1', 'slot', 'new', held_out=False)[1], 'MATCH')
+        self.assertEqual(rank(choices, policy, 'v1', 'slot', '1', held_out=False)[1], 'TRAINING_MESH')
         with self.assertRaises(ValueError):
             rank(choices, dict(policy, nc='inject'), 'v1', 'step', 'new')
         for invalid in [a, dict(b, split='regression'), dict(b, complete=False),
@@ -227,13 +230,42 @@ class LoopTests(unittest.TestCase):
 
     def test_comparison(self):
         a = dict(self.training('1'), policy='baseline', split='holdout',
-                 decision='SIM_QUALIFIED', cycle_s=20)
-        b = dict(a, policy='shadow', ranking='MATCH', trials=a['trials'][1:])
+                 decision='SIM_QUALIFIED', cycle_s=20, chosen='b', base={},
+                 budget=2, order=['a', 'b'])
+        b = dict(a, policy='shadow', ranking='MATCH', trials=a['trials'][1:], order=['b', 'a'])
         self.assertEqual(compare([(a, b)]), 'REVIEW')
         self.assertEqual(compare([(a, dict(b, cycle_s=21))]), 'REGRESSION')
         self.assertEqual(compare([(a, dict(b, decision='PROGRESS'))]), 'REGRESSION')
-        self.assertEqual(compare([(a, dict(b, trials=a['trials']))]), 'NO_GAIN')
+        self.assertEqual(compare([(a, dict(b, trials=a['trials'], order=a['order']))]), 'NO_GAIN')
         for pairs in [[], [(a, b), (a, b)], [(a, dict(b, snapshot='x'))],
-                      [(a, dict(b, complete=False))]]:
+                      [(a, dict(b, budget=3))], [(a, dict(b, order=['b', 'wrong']))],
+                      [(a, dict(b, cycle_s=float('nan')))], [(a, dict(b, complete=False))]]:
             with self.assertRaises(ValueError):
                 compare(pairs)
+
+
+class RegressionTests(unittest.TestCase):
+    def test_pre_change_control_set(self):
+        self.assertEqual(len(set(CASES)), 11)
+        self.assertEqual(set(CASES), set(GOLDEN['cases']))
+        failed = {k for k, v in GOLDEN['cases'].items() if not v['qualified']}
+        self.assertEqual(failed, {'impeller', 'yoke'})
+        self.assertEqual(GOLDEN['cases']['impeller']['sweep']['blocked'], 336)
+
+    def test_different_project_projection_is_rejected(self):
+        with self.assertRaises(ValueError):
+            freeze(__file__, dict(SRC, code='G0 Z26\nM30\n'), CONFIG)
+        with self.assertRaises(ValueError):
+            freeze(__file__, dict(SRC, setup=dict(SETUP, pitch=.25)), CONFIG)
+
+    def test_untrusted_native_setup_does_not_enter_replay(self):
+        def axis(op, **p):
+            if op == 'load':
+                return dict(p, custom=False)
+            if op == 'rest_scope':
+                return dict(end_line=2, home=[0, 0, 25, 0, 0])
+            self.assertEqual(op, 'rest_auto')
+            self.assertEqual(p['hl_directions'], [0])
+            return dict(tool=1, setup=dict(SETUP, tools=[dict(TOOL, shank=4)]))
+        with self.assertRaisesRegex(ValueError, 'assembly changed'):
+            plan(axis, SRC, REST)

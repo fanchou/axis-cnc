@@ -2,7 +2,7 @@
 from collections import defaultdict
 from fractions import Fraction
 
-from .candidates import assembly, require
+from .candidates import assembly, number, require
 from .evidence import REV
 from .replay import digest
 
@@ -57,7 +57,7 @@ def fit(records):
                 meshes=sorted(meshes), families=sorted(families))
 
 
-def rank(items, policy, engine, family, mesh):
+def rank(items, policy, engine, family, mesh, *, held_out=True):
     """Stable fallback for unfamiliar contexts, ties and out-of-scope engines."""
     original = list(items)
     if policy is None:
@@ -66,7 +66,10 @@ def rank(items, policy, engine, family, mesh):
             and policy['schema'] == SCHEMA, 'invalid policy')
     if policy['engine'] != engine or policy['audit'] != REV:
         return original, 'STALE_POLICY'
-    require(family not in policy['families'] and mesh not in policy['meshes'], 'training leakage')
+    if held_out:
+        require(family not in policy['families'] and mesh not in policy['meshes'], 'training leakage')
+    elif mesh in policy['meshes']:
+        return original, 'TRAINING_MESH'
     require(0 < len(policy['rules']) <= 256, 'rule count')
     scores = {}
     for r in policy['rules']:
@@ -88,19 +91,34 @@ def compare(pairs):
     for a, b in pairs:
         require(a['snapshot'] == b['snapshot'] and a['snapshot'] not in seen
                 and a['split'] == b['split'] == 'holdout' and a['policy'] == 'baseline'
-                and b['ranking'] == 'MATCH' and a['audit'] == b['audit'] == REV
+                and a['audit'] == b['audit'] == REV
                 and a['engine'] == b['engine'], 'unpaired or duplicate holdout')
+        require(a['base'] == b['base'] and a['budget'] == b['budget']
+                and a['policy'] != b['policy'], 'different parent or budget')
         seen.add(a['snapshot'])
         versions.add((a['engine'], b['policy']))
         for run in (a, b):
-            require(run['complete'] and all(t['parent'] == run['snapshot']
-                                           for t in run['trials']), 'incomplete run')
+            trials = run['trials']
+            ids = [t['candidate'] for t in trials]
+            require(run['complete'] and len(trials) <= run['budget'] and
+                    len(ids) == len(set(ids)) and ids == run.get('order', [])[:len(ids)]
+                    and all(t['parent'] == run['snapshot'] and t['verdict'] in WEIGHTS
+                            for t in trials), 'incomplete run')
+            if run['decision'] == 'SIM_QUALIFIED':
+                require(trials and trials[-1]['verdict'] == 'SIM_QUALIFIED'
+                        and run['chosen'] == ids[-1] and number(run['cycle_s'], 1e-9, 1e12),
+                        'unverified winner')
+        if a['decision'] in ('KEEP_BASELINE', 'BLOCKED'):
+            if b['decision'] != a['decision'] or a['trials'] or b['trials']:
+                return 'REGRESSION'
+            continue
+        require(sorted(a['order']) == sorted(b['order']), 'different candidate pool')
         if a['decision'] == 'SIM_QUALIFIED':
             if b['decision'] != 'SIM_QUALIFIED' or b['cycle_s'] > a['cycle_s'] + 1e-6:
                 return 'REGRESSION'
             comparable += 1
             saved += len(a['trials']) - len(b['trials'])
-        elif a['decision'] == 'BLOCKED' and b['decision'] != 'BLOCKED':
+        elif a['decision'] == 'PROGRESS' and b['decision'] not in ('PROGRESS', 'SIM_QUALIFIED'):
             return 'REGRESSION'
     require(len(versions) == 1 and comparable, 'no comparable qualified holdout')
     return 'REVIEW' if saved > 0 else 'NO_GAIN'

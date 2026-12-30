@@ -65,7 +65,8 @@ def run(lib, source, config, out, *, policy=None, probes=None):
         items = {k: features(source['setup'], replay['report']['solid'], r)
                  for k, r in recipes.items()}
         order, record['ranking'] = rank(items, policy, record['engine'],
-                                        record['family'], record['mesh'])
+                                        record['family'], record['mesh'],
+                                        held_out=record['split'] != 'shadow')
         record['order'] = order
         best = None
         for key in order[:record['budget']]:
@@ -78,7 +79,7 @@ def run(lib, source, config, out, *, policy=None, probes=None):
             t['planning_s'] = time.monotonic() - t0
             t['detail'] = proposal.get('detail')
             if 'code' not in proposal:
-                t.update(verdict='REJECTED', reasons=[proposal['reason']])
+                t.update(verdict='REJECTED', reasons=[proposal['reason']], wall_s=t['planning_s'])
                 continue
             candidate = dict(source, code=proposal['code'])
             t.update(project=digest(candidate), from_line=proposal['start'])
@@ -100,8 +101,12 @@ def run(lib, source, config, out, *, policy=None, probes=None):
             return finish('SIM_QUALIFIED')
         if any(t['verdict'] == 'PROGRESS' for t in record['trials']):
             return finish('PROGRESS')
+        if record['trials'] and all(t['verdict'] == 'BLOCKED' for t in record['trials']):
+            return finish('NO_SOLUTION', 'all attempted proposals blocked')
         return finish('NO_SOLUTION', 'candidate budget exhausted')
     except (RuntimeError, TimeoutError, ValueError, KeyError, TypeError, OSError) as exc:
+        if record['trials'] and record['trials'][-1]['verdict'] == 'INCOMPLETE':
+            record['trials'][-1].update(reasons=[str(exc)], wall_s=time.monotonic() - t0)
         return finish('INCOMPLETE', str(exc))
 
 

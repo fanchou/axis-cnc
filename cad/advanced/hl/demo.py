@@ -16,6 +16,7 @@ def experiment(lib, out):
                       split='holdout' if shoulder else 'train', probes=None, recipes=recipes,
                       family='shoulder' if shoulder else 'slot')
         result = run(lib, source, config, out / label, policy=policy)
+        write_new(out / label / 'parent.axis', source)
         show = dict(decision=result['decision'], ranking=result['ranking'],
                     trials=[(t['planner'], t['verdict'], t.get('reasons')) for t in result['trials']],
                     base=result.get('base'), reason=result.get('reason'), cycle_s=result.get('cycle_s'))
@@ -29,6 +30,8 @@ def experiment(lib, out):
     a = trial('baseline', 14, 12, True)
     b = trial('shadow', 14, 12, True, policy)
     result = compare([(a, b)])
+    require((out / 'baseline/review.axis').read_bytes() == (out / 'shadow/review.axis').read_bytes(),
+            'the learned order must preserve this fixture’s selected project')
     print('HL-COMPARE', result, len(a['trials']), len(b['trials']), flush=True)
     require(result == 'REVIEW', 'expected fewer whole candidate attempts with equal cycle')
 
