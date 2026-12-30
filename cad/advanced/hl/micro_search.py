@@ -14,7 +14,7 @@ from .experiment import read, write_new
 from .inverse import dimensions, local_contact, validate, SETBACK
 from .proposals import mesh
 from .reach import obstruction, unit
-from .replay import Axis, digest, file_hash, inspect, isolated
+from .replay import Axis, NativeError, digest, file_hash, inspect, isolated
 from .tool_search import SHADOW
 
 DATA = Path(__file__).with_name('micro')
@@ -119,12 +119,33 @@ def preview(axis, source, regions, blanks, segments, tool, w, setback=SETBACK):
             require(row['sweep']['passed'] and row['sweep']['margin_mm'] == GAP
                     and row['sweep']['blocked'] == 0 and plan['code'].rstrip().endswith('\nM30'),
                     'invalid micro clearance')
-            if row['segments'] + segments + 8 > MAX_SEGMENTS:
-                row['reject'] = 'MOVE_LIMIT'
-                continue
             choices.append((index, recipe, plan['code']))
-    choices.sort(key=lambda x: log['options'][x[0]]['segments'])
-    return log, choices
+    # A standalone route includes the original tool change. When two T13
+    # operations are consecutive the real program can be shorter. Ask the
+    # unchanged native parser, never deduct a guessed number of segments.
+    valid = []
+    for index, recipe, code in choices:
+        row = log['options'][index]
+        prefix = source['code'].rstrip().rsplit('\n', 1)[0] + '\n'
+        try:
+            job = axis('load', **dict(source, code=prefix + code))
+        except NativeError as exc:
+            if '运动段' not in str(exc):
+                raise
+            row['reject'] = 'MOVE_LIMIT'
+            continue
+        require(segments < job['segments'] <= MAX_SEGMENTS and job['ended']
+                and job['setup'] == setup and job['code'] == prefix + code, 'parsed suffix')
+        row['linked_segments'] = job['segments']
+        valid.append((index, recipe, code))
+    valid.sort(key=lambda x: log['options'][x[0]]['linked_segments'])
+    return log, valid
+
+
+def exhausted(screen):
+    return bool(screen['options']) and all(x['reject'] == 'MOVE_LIMIT'
+                                          for x in screen['options'])
+
 
 
 def retime(code, peak, reserve):
@@ -147,7 +168,7 @@ def remains(regions, point):
     return any(i == x and j == y and lo <= z <= hi for i, j, lo, hi in regions['spans'])
 
 
-def run(lib, out, rounds=4):
+def run(lib, out, rounds=8):
     require(1 <= rounds <= 8, 'search budget')
     out.mkdir(parents=True, exist_ok=False)
     engine = file_hash(lib)
@@ -211,7 +232,7 @@ def run(lib, out, rounds=4):
                     if guard['passed'] and not guard['blocked']:
                         feasible.append(candidate)
                 choices = feasible
-                if choices or any(x['reject'] == 'MOVE_LIMIT' for x in screen['options']):
+                if choices or exhausted(screen):
                     break
         directory = out / f'round-{index+1:02d}'
         directory.mkdir()
@@ -219,8 +240,7 @@ def run(lib, out, rounds=4):
         step = dict(parent=digest(source), stock=digest(regions), witness=w, checked=[])
         record['rounds'].append(step)
         if not choices:
-            record['stop'] = ('MOVE_LIMIT' if any(x['reject'] == 'MOVE_LIMIT'
-                              for x in screen['options']) else 'NO_SAFE_PREVIEW')
+            record['stop'] = ('MOVE_LIMIT' if exhausted(screen) else 'NO_SAFE_PREVIEW')
             break
         option, recipe, code = choices[0]
         write_new(directory / 'recipe.json', recipe)
@@ -274,7 +294,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lib', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--rounds', type=int, default=4)
+    parser.add_argument('--rounds', type=int, default=8)
     args = parser.parse_args()
     result = run(args.lib, args.out, args.rounds)
     raise SystemExit(0 if result['final'] != result['packed'] and result['stop'] not in

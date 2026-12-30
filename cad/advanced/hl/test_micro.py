@@ -74,3 +74,9 @@ class MicroSearch(unittest.TestCase):
         stock = dict(spans=[[1, 2, -3, -2]])
         self.assertTrue(remains(stock, [1, 2, -2.8]))
         self.assertFalse(remains(stock, [1, 2, -1.8]))
+
+    def test_a_single_overflow_does_not_cancel_other_orientations(self):
+        from .micro_search import exhausted
+        self.assertFalse(exhausted(dict(options=[])))
+        self.assertFalse(exhausted(dict(options=[dict(reject='MOVE_LIMIT'), dict(reject=None)])))
+        self.assertTrue(exhausted(dict(options=[dict(reject='MOVE_LIMIT')])))
